@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>S2 · MSE vs 交叉熵梯度实验室</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<nav class="site-nav">
+  <div class="nav-inner">
+    <a class="brand" href="../index.html"><span class="brand-dot"></span>AI 学习工作台</a>
+    <div class="nav-links">
+      <a href="../index.html">首页</a>
+      <a href="../depth-axis.html">概念深度轴</a>
+      <a href="../timeline.html">技术时间轴</a>
+      <a href="mlp-backprop.html">S1 MLP</a>
+      <a class="active" href="mse-vs-ce.html">S2 交叉熵</a>
+    </div>
+  </div>
+</nav>
+
+<main class="wrap">
+  <section class="hero">
+    <div class="btn-row" style="margin-bottom:6px">
+      <span class="badge s1">S2 · 必做交互实验</span>
+      <span class="badge">对应概念：c07 / c08 / c14</span>
+    </div>
+    <h1>MSE vs 交叉熵梯度实验室</h1>
+    <p>拖动预测概率 <code>p</code>（经过 Sigmoid 后的输出），亲眼看为什么 MSE 在「极度自信地猜错」时梯度几乎归零，而交叉熵刚好约掉 Sigmoid 平坦区、把参数猛拉回来。</p>
+  </section>
+
+  <div class="panel" style="margin-bottom:14px">
+    <div class="btn-row" style="justify-content:space-between;margin-bottom:10px">
+      <div class="btn-row">
+        <span style="font-size:.84rem;color:var(--muted)">真实标签：</span>
+        <button class="btn sm active" id="y0Btn">y = 0（非垃圾）</button>
+        <button class="btn sm" id="y1Btn">y = 1（垃圾）</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn sm" data-p="0.05">猜对了 (0.05)</button>
+        <button class="btn sm" data-p="0.55">拿不准 (0.55)</button>
+        <button class="btn sm" data-p="0.90">自信错 (0.90)</button>
+        <button class="btn sm" data-p="0.999">极度自信错 (0.999)</button>
+      </div>
+    </div>
+
+    <div class="ctrl-group" style="margin:0">
+      <div class="ctrl-label">
+        <span>模型预测概率 p = Sigmoid(z)</span>
+        <b id="pDisplay">p = 0.9900 ｜ z = +4.60</b>
+      </div>
+      <input type="range" id="pSlider" min="0.001" max="0.999" step="0.001" value="0.990">
+    </div>
+
+    <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-top:12px">
+      <div class="kpi"><div class="k-lbl">Sigmoid 斜率 p·(1−p)</div><div class="k-val" id="sigSlope">0.0099</div></div>
+      <div class="kpi mse"><div class="k-lbl">MSE 损失 (p−y)²</div><div class="k-val" id="mseLoss">0.9801</div></div>
+      <div class="kpi mse"><div class="k-lbl">MSE 总梯度 |dL/dz|</div><div class="k-val" id="mseGrad">0.0196</div></div>
+      <div class="kpi ce"><div class="k-lbl">交叉熵损失 −log</div><div class="k-val" id="ceLoss">4.6052</div></div>
+      <div class="kpi ce"><div class="k-lbl">交叉熵总梯度 |dL/dz|</div><div class="k-val" id="ceGrad">0.9900</div></div>
+    </div>
+
+    <div id="insightBox" style="margin-top:10px;padding:10px;border-radius:8px;background:var(--card2);border:1px solid var(--line);font-size:.85rem"></div>
+  </div>
+
+  <div class="lab-grid">
+    <div class="panel">
+      <b style="font-size:.93rem;display:block;margin-bottom:6px">图 1：损失函数形状对比（橙=MSE，绿=交叉熵）</b>
+      <canvas id="lossChart" width="520" height="250"></canvas>
+    </div>
+    <div class="panel">
+      <b style="font-size:.93rem;display:block;margin-bottom:6px">图 2：最终传回的总梯度强度 |dL/dz|（决定学得动不动！）</b>
+      <canvas id="gradChart" width="520" height="250"></canvas>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:14px">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+      <div>
+        <b style="font-size:.96rem">实景赛跑：同样从「极度自信猜错」出发（z₀ = +6.0, 真实 y = 0）</b>
+        <div style="font-size:.8rem;color:var(--muted)">相同学习率 η = 0.5，跑 80 步，看谁能把预测概率 p 拉回 0</div>
+      </div>
+      <div class="btn-row">
+        <button class="btn primary sm" id="raceBtn">🏁 开始赛跑</button>
+        <button class="btn sm" id="raceResetBtn">重置</button>
+      </div>
+    </div>
+    <canvas id="raceChart" width="900" height="220"></canvas>
+    <div id="raceText" style="margin-top:8px;font-size:.84rem;color:var(--muted)"></div>
+  </div>
+
+  <div class="explain-grid">
+    <div class="panel">
+      <h3 style="margin:0 0 6px;font-size:.98rem">1 分钟看懂</h3>
+      <p style="margin:0;font-size:.85rem;color:var(--muted)">
+        • <b>MSE 的致命伤</b>：总梯度 = <code>2(p−y) × p(1−p)</code>。当 <code>p=0.999</code> 时，Sigmoid 导数 <code>p(1−p)≈0.001</code> 把梯度彻底乘没了。<br>
+        • <b>交叉熵的巧合</b>：<code>−log(1−p)</code> 的导数 <code>1/(1−p)</code> 刚好把 <code>(1−p)</code> <b>约掉</b>，总梯度直接等于 <code>p−y</code>——错得越狠，拉得越猛。
+      </p>
+    </div>
+    <div class="panel">
+      <h3 style="margin:0 0 6px;font-size:.98rem">动手试一试</h3>
+      <p style="margin:0;font-size:.85rem;color:var(--muted)">
+        1. 点右上角「<b>极度自信错 (0.999)</b>」，看图 2 里绿线高高在上（0.999），橙线贴在地板上（0.002）。<br>
+        2. 再点「<b>🏁 开始赛跑</b>」，看交叉熵几步就冲到正确答案 0，MSE 却卡在 0.99 附近爬不动。
+      </p>
+    </div>
+    <div class="panel">
+      <h3 style="margin:0 0 6px;font-size:.98rem">1 道检查题</h3>
+      <p style="margin:0 0 8px;font-size:.85rem;color:#e6edf3">
+        如果把 MSE 损失直接乘以 100（变成 <code>100·(p−y)²</code>），能治好 Sigmoid 极度自信猜错学不动的问题吗？
+      </p>
+      <button class="btn sm" id="quizBtn">显示 / 隐藏答案</button>
+      <div class="quiz-ans" id="quizAns">
+        <b>不能！</b> 乘以 100 只是把整个曲线等比例放大，在 <code>p=0.999</code> 处的梯度依然被 <code>0.001</code> 压住，同时在中间区域 <code>p=0.5</code> 梯度又会爆炸 100 倍导致训练震荡。真正治本的是改变惩罚形状（用交叉熵）。
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <a href="mlp-backprop.html">← 上一个实验：S1 MLP 传播</a> · <a href="../depth-axis.html">返回概念深度轴 →</a>
+  </footer>
+</main>
+
+<script>
+let targetY = 0;
+let curP = 0.99;
+
+function mseL(p, y) { return (p - y) * (p - y); }
+function ceL(p, y) {
+  const eps = 1e-6;
+  const pc = Math.min(1 - eps, Math.max(eps, p));
+  return y === 1 ? -Math.log(pc) : -Math.log(1 - pc);
+}
+function mseGradZ(p, y) { return Math.abs(2 * (p - y) * p * (1 - p)); }
+function ceGradZ(p, y) { return Math.abs(p - y); }
+
+function drawAxes(ctx, w, h, maxY, yLabel) {
+  const padL = 42, padR = 14, padT = 18, padB = 28;
+  ctx.clearRect(0, 0, w, h);
+  ctx.strokeStyle = "#30363d";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(padL, padT); ctx.lineTo(padL, h - padB); ctx.lineTo(w - padR, h - padB);
+  ctx.stroke();
+
+  ctx.fillStyle = "#8b949e";
+  ctx.font = "11px monospace";
+  ctx.textAlign = "right";
+  ctx.fillText(maxY.toFixed(1), padL - 6, padT + 4);
+  ctx.fillText((maxY / 2).toFixed(1), padL - 6, padT + (h - padT - padB) / 2 + 4);
+  ctx.fillText("0", padL - 6, h - padB + 4);
+
+  ctx.textAlign = "center";
+  ctx.fillText("p = 0", padL, h - 8);
+  ctx.fillText("0.5", padL + (w - padL - padR) / 2, h - 8);
+  ctx.fillText("1.0", w - padR - 6, h - 8);
+
+  ctx.textAlign = "left";
+  ctx.fillText(yLabel, padL + 8, padT + 4);
+
+  return { padL, padR, padT, padB, pw: w - padL - padR, ph: h - padT - padB };
+}
+
+function drawCurve(ctx, box, fn, maxY, color) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  const N = 200;
+  for (let i = 0; i <= N; i++) {
+    const p = 0.002 + (i / N) * 0.996;
+    const v = Math.min(maxY, fn(p));
+    const x = box.padL + p * box.pw;
+    const y = box.padT + box.ph - (v / maxY) * box.ph;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+}
+
+function drawDot(ctx, box, p, val, maxY, color) {
+  const v = Math.min(maxY, val);
+  const x = box.padL + p * box.pw;
+  const y = box.padT + box.ph - (v / maxY) * box.ph;
+  ctx.beginPath();
+  ctx.arc(x, y, 6, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.strokeStyle = "#fff";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+
+function renderAll() {
+  const z = Math.log(curP / (1 - curP));
+  const slope = curP * (1 - curP);
+  const mL = mseL(curP, targetY);
+  const cL = ceL(curP, targetY);
+  const mG = mseGradZ(curP, targetY);
+  const cG = ceGradZ(curP, targetY);
+
+  document.getElementById("pDisplay").textContent =
+    `p = ${curP.toFixed(4)} ｜ z = ${z >= 0 ? "+" : ""}${z.toFixed(2)}`;
+  document.getElementById("sigSlope").textContent = slope.toFixed(4);
+  document.getElementById("mseLoss").textContent = mL.toFixed(4);
+  document.getElementById("mseGrad").textContent = mG.toFixed(4);
+  document.getElementById("ceLoss").textContent = cL.toFixed(4);
+  document.getElementById("ceGrad").textContent = cG.toFixed(4);
+
+  const ratio = mG > 1e-6 ? (cG / mG).toFixed(1) : "∞";
+  const wrongSide = (targetY === 0 && curP > 0.7) || (targetY === 1 && curP < 0.3);
+  document.getElementById("insightBox").innerHTML = wrongSide
+    ? `⚠️ <b>你现在正处于「自信猜错」区！</b> 交叉熵传回的梯度是 MSE 的 <b style="color:#7ee787">${ratio} 倍</b>（${cG.toFixed(4)} vs ${mG.toFixed(4)}），因为 Sigmoid 斜率只有 <code>${slope.toFixed(4)}</code> 把 MSE 压扁了。`
+    : `当前处于正常区间：交叉熵梯度 <code>${cG.toFixed(4)}</code>，MSE 梯度 <code>${mG.toFixed(4)}</code>。试试拖到「极度自信猜错」一端感受反差！`;
+
+  // Loss chart
+  const lc = document.getElementById("lossChart");
+  const lctx = lc.getContext("2d");
+  const lbox = drawAxes(lctx, lc.width, lc.height, 6.0, "Loss（截断在 6.0）");
+  drawCurve(lctx, lbox, p => mseL(p, targetY), 6.0, "#ffa657");
+  drawCurve(lctx, lbox, p => ceL(p, targetY), 6.0, "#7ee787");
+  drawDot(lctx, lbox, curP, mL, 6.0, "#ffa657");
+  drawDot(lctx, lbox, curP, cL, 6.0, "#7ee787");
+
+  // Grad chart
+  const gc = document.getElementById("gradChart");
+  const gctx = gc.getContext("2d");
+  const gbox = drawAxes(gctx, gc.width, gc.height, 1.0, "梯度强度 |dL/dz|");
+  drawCurve(gctx, gbox, p => mseGradZ(p, targetY), 1.0, "#ffa657");
+  drawCurve(gctx, gbox, p => ceGradZ(p, targetY), 1.0, "#7ee787");
+  drawDot(gctx, gbox, curP, mG, 1.0, "#ffa657");
+  drawDot(gctx, gbox, curP, cG, 1.0, "#7ee787");
+}
+
+// Race simulation
+let raceTimer = null;
+let raceHistMse = [1 / (1 + Math.exp(-6.0))];
+let raceHistCe = [1 / (1 + Math.exp(-6.0))];
+let zMse = 6.0, zCe = 6.0, raceStep = 0;
+
+function drawRace() {
+  const c = document.getElementById("raceChart");
+  const ctx = c.getContext("2d");
+  const box = drawAxes(ctx, c.width, c.height, 1.0, "预测概率 p（目标 = 0）");
+
+  const plot = (arr, color) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    arr.forEach((v, i) => {
+      const x = box.padL + (i / 80) * box.pw;
+      const y = box.padT + box.ph - v * box.ph;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  };
+  plot(raceHistMse, "#ffa657");
+  plot(raceHistCe, "#7ee787");
+
+  ctx.fillStyle = "#ffa657";
+  ctx.fillText(`MSE p=${raceHistMse[raceHistMse.length-1].toFixed(4)}`, box.padL + 160, box.padT + 4);
+  ctx.fillStyle = "#7ee787";
+  ctx.fillText(`交叉熵 p=${raceHistCe[raceHistCe.length-1].toFixed(4)}`, box.padL + 290, box.padT + 4);
+
+  document.getElementById("raceText").textContent =
+    `第 ${raceStep} / 80 步：交叉熵预测 p = ${raceHistCe[raceHistCe.length-1].toFixed(4)} ｜ MSE 预测 p = ${raceHistMse[raceHistMse.length-1].toFixed(4)}`;
+}
+
+function resetRace() {
+  if (raceTimer) { clearInterval(raceTimer); raceTimer = null; }
+  zMse = 6.0; zCe = 6.0; raceStep = 0;
+  const p0 = 1 / (1 + Math.exp(-6.0));
+  raceHistMse = [p0];
+  raceHistCe = [p0];
+  drawRace();
+}
+
+document.getElementById("raceBtn").addEventListener("click", () => {
+  resetRace();
+  const lr = 0.5;
+  raceTimer = setInterval(() => {
+    if (raceStep >= 80) { clearInterval(raceTimer); raceTimer = null; return; }
+    const pM = 1 / (1 + Math.exp(-zMse));
+    const pC = 1 / (1 + Math.exp(-zCe));
+    zMse -= lr * 2 * (pM - 0) * pM * (1 - pM);
+    zCe -= lr * (pC - 0);
+    raceHistMse.push(1 / (1 + Math.exp(-zMse)));
+    raceHistCe.push(1 / (1 + Math.exp(-zCe)));
+    raceStep++;
+    drawRace();
+  }, 45);
+});
+document.getElementById("raceResetBtn").addEventListener("click", resetRace);
+
+document.getElementById("pSlider").addEventListener("input", e => {
+  curP = parseFloat(e.target.value);
+  renderAll();
+});
+document.getElementById("y0Btn").addEventListener("click", () => {
+  targetY = 0;
+  document.getElementById("y0Btn").classList.add("active");
+  document.getElementById("y1Btn").classList.remove("active");
+  renderAll();
+});
+document.getElementById("y1Btn").addEventListener("click", () => {
+  targetY = 1;
+  document.getElementById("y1Btn").classList.add("active");
+  document.getElementById("y0Btn").classList.remove("active");
+  renderAll();
+});
+document.querySelectorAll("[data-p]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    curP = parseFloat(btn.dataset.p);
+    document.getElementById("pSlider").value = String(curP);
+    renderAll();
+  });
+});
+document.getElementById("quizBtn").addEventListener("click", () => {
+  document.getElementById("quizAns").classList.toggle("show");
+});
+
+renderAll();
+resetRace();
+</script>
+</body>
+</html>

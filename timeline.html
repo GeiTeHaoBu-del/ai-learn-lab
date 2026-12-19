@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 技术提出时间轴 · 从最小二乘法到 JEPA / RSI</title>
+<style>
+  :root{
+    --bg:#0d1117; --card:#161b22; --card2:#1c222b; --line:#30363d; --fg:#e6edf3; --muted:#8b949e;
+    --pre:#8b949e; --conn:#58a6ff; --table:#d2a8ff; --revival:#7ee787;
+    --golden:#ffa657; --llm:#f778ba; --agent:#79c0ff; --star:#e3b341;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);
+    font-family:-apple-system,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;
+    line-height:1.65}
+  .wrap{max-width:940px;margin:0 auto;padding:36px 20px 80px}
+  .topbar{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+  h1{font-size:1.7rem;margin:0 0 6px}
+  .nav-link{color:#79c0ff;text-decoration:none;font-size:.88rem;border:1px solid var(--line);
+    background:var(--card);padding:6px 12px;border-radius:8px}
+  .nav-link:hover{border-color:#79c0ff}
+  .sub{color:var(--muted);margin:0 0 14px;font-size:.94rem}
+  .controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0 12px}
+  .search{flex:1;min-width:220px;background:var(--card);border:1px solid var(--line);color:var(--fg);
+    padding:8px 12px;border-radius:8px;font-size:.9rem;outline:none}
+  .search:focus{border-color:#58a6ff}
+  .toggle-btn{border:1px solid var(--line);background:var(--card);color:var(--fg);
+    padding:7px 12px;border-radius:8px;cursor:pointer;font-size:.85rem}
+  .toggle-btn.on{border-color:var(--star);color:var(--star);background:rgba(227,179,65,.1)}
+  .count-info{color:var(--muted);font-size:.84rem;margin-bottom:10px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 26px}
+  .chip{border:1px solid var(--line);background:var(--card);color:var(--fg);
+    padding:5px 12px;border-radius:999px;cursor:pointer;font-size:.83rem;user-select:none}
+  .chip.on{border-color:var(--star);color:var(--star)}
+  .tl{border-left:2px solid var(--line);margin-left:8px;padding-left:24px}
+  .item{position:relative;background:var(--card);border:1px solid var(--line);
+    border-radius:10px;padding:14px 16px;margin-bottom:16px;transition:border-color .15s}
+  .item:hover{border-color:#484f58}
+  .item::before{content:"";position:absolute;left:-31px;top:20px;width:12px;height:12px;
+    border-radius:50%;background:var(--c,var(--muted));box-shadow:0 0 8px var(--c,var(--muted))}
+  .item h3{margin:0 0 6px;font-size:1.03rem;display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+  .yr{font-weight:700;color:var(--c,var(--muted))}
+  .star{color:var(--star)}
+  .who{font-size:.78rem;color:var(--muted);font-weight:400}
+  .daytag{display:inline-block;border:1px solid var(--line);border-radius:6px;
+    padding:0 7px;font-size:.74rem;color:#7ee787;background:rgba(126,231,135,.08)}
+  .grid-detail{display:grid;gap:4px;font-size:.91rem}
+  .row-label{color:var(--muted);font-weight:600;margin-right:4px}
+  .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .tag{font-size:.75rem;color:#d2a8ff;background:rgba(210,168,255,.08);border:1px solid rgba(210,168,255,.25);
+    padding:1px 8px;border-radius:999px}
+  .links{margin-top:9px;display:flex;gap:8px;flex-wrap:wrap}
+  .links a{color:#58a6ff;text-decoration:none;font-size:.8rem;
+    border:1px solid var(--line);background:var(--card2);border-radius:6px;padding:2px 9px}
+  .links a:hover{border-color:#58a6ff}
+  footer{color:var(--muted);font-size:.84rem;margin-top:38px;border-top:1px solid var(--line);padding-top:16px}
+  footer code{background:var(--card);padding:1px 6px;border-radius:4px}
+</style>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<nav class="site-nav">
+  <div class="nav-inner">
+    <a class="brand" href="index.html"><span class="brand-dot"></span>AI 学习工作台</a>
+    <div class="nav-links">
+      <a href="index.html">首页</a>
+      <a href="depth-axis.html">概念深度轴</a>
+      <a class="active" href="timeline.html">技术时间轴</a>
+      <a href="labs/mlp-backprop.html">S1 MLP</a>
+      <a href="labs/mse-vs-ce.html">S2 交叉熵</a>
+    </div>
+  </div>
+</nav>
+<div class="wrap">
+  <div class="topbar">
+    <div>
+      <h1>AI 技术提出时间轴（详尽版）</h1>
+      <p class="sub">按提出年份排列，记录「痛点 → 核心机制 → 后续演进」，并与仓库 <code>pdfs/</code>、<code>论文精读/</code> 及课程 <code>dayXX</code> 对应。</p>
+    </div>
+    <a class="nav-link" href="depth-axis.html">切换到：技术概念深度轴 →</a>
+  </div>
+
+  <div class="controls">
+    <input class="search" id="search" type="text" placeholder="搜索技术名、提出者、机制、概念标签（如 Transformer / FlashAttention / JEPA / RSI）...">
+    <button class="toggle-btn" id="starOnly">⭐ 仅看里程碑</button>
+  </div>
+  <div class="count-info" id="countInfo"></div>
+  <div class="chips" id="chips"></div>
+  <div class="tl" id="tl"></div>
+
+  <footer>
+    配套文件：<code>技术深入/AI技术时间轴.md</code> · <code>技术深入/AI技术概念深度轴.html</code> · <code>技术深入/AI技术概念深度轴.md</code><br>
+    仓库联动：<code>notes/机器学习/2026-10-12-机器学习冲刺总结.md</code> · <code>机器学习/course/</code>（day 标签）· <code>pdfs/</code> · <code>论文精读/</code>
+  </footer>
+</div>
+
+<script>
+const ERAS = [
+  {k:"pre",     n:"史前与统计奠基 1805–1969", c:"var(--pre)"},
+  {k:"conn",    n:"连接主义沉浮 1984–1997",   c:"var(--conn)"},
+  {k:"table",   n:"表格学习王朝 1995–2017",   c:"var(--table)"},
+  {k:"revival", n:"深度复兴 2006–2011",       c:"var(--revival)"},
+  {k:"golden",  n:"深度黄金年代 2012–2016",   c:"var(--golden)"},
+  {k:"llm",     n:"大模型时代 2017–2022",     c:"var(--llm)"},
+  {k:"agent",   n:"推理与 Agent / 世界模型 2023–今", c:"var(--agent)"},
+];
+
+const P = f => "";
+const Z = f => "";
+
+const DATA = [
+  {y:"1805", era:"pre", t:"最小二乘法与线性回归", who:"Legendre / Gauss", day:"day01-03",
+   pain:"给定观测点，如何找到一条总体误差最小的直线。",
+   mech:"最小化残差平方和（MSE 的前身），用线性函数 y = w·x + b 拟合连续数值。",
+   next:"所有参数化回归与神经网络线性层（Linear Layer）的祖师。",
+   tags:["线性模型","MSE","参数拟合"]},
+  {y:"1901", era:"pre", t:"主成分分析（PCA）", who:"Karl Pearson", day:"day16",
+   pain:"高维数据特征间高度相关、冗余严重且难可视化。",
+   mech:"找一组正交新坐标轴，使数据投影后的方差（信息量摊开程度）最大。",
+   next:"降维与特征压缩标准工具；高维 Embedding 可视化常客。",
+   tags:["非监督学习","降维","方差最大化"]},
+  {y:"1943", era:"pre", t:"MCP 神经元模型", who:"McCulloch & Pitts",
+   pain:"如何用数学和电路逻辑形式化描述生物神经元。",
+   mech:"多路输入加权求和，超过固定阈值即输出 1，否则输出 0。",
+   next:"证明神经网络可表达任意布尔逻辑，奠定人工神经元基本形态。",
+   tags:["人工神经元","线性加权","阈值激活"]},
+  {y:"1944", era:"pre", t:"逻辑回归（Logistic Regression）", who:"Joseph Berkson", day:"day02",
+   pain:"线性模型输出无界实数，无法直接当成概率做二分类。",
+   mech:"在线性打分外加一层 Sigmoid 函数，将结果压缩进 (0, 1)，配合交叉熵/对数似然训练。",
+   next:"单层分类基线；现代 LLM 末端的 logits → softmax 是其多分类推广。",
+   tags:["二分类","Sigmoid","对数几率"]},
+  {y:"1950", era:"pre", t:"图灵测试", who:"Alan Turing",
+   pain:"“机器能否思考”过于哲学化，缺少可操作的判别标准。",
+   mech:"通过纯文本对话的“模仿游戏”检验机器语言智能是否与人类难分彼此。",
+   next:"成为通用人工智能与对话系统评估的思想标尺。",
+   tags:["AI 哲学","语言智能"]},
+  {y:"1958", era:"pre", t:"感知机（Perceptron）", who:"Frank Rosenblatt", day:"day32",
+   pain:"MCP 神经元权重固定，无法从样本中自动学习。",
+   mech:"引入可更新权重与错误驱动更新规则，在 Mark I 硬件上实现 20×20 图像识别。",
+   next:"开启第一次神经网络热潮，但也因单层局限埋下寒冬伏笔。",
+   tags:["权重更新","线性可分"]},
+  {y:"1967", era:"pre", t:"K-Means 聚类", who:"James MacQueen", day:"day15",
+   pain:"无标签数据时，如何自动把相似样本聚成 K 组。",
+   mech:"初始化 K 个中心 → 样本归属最近中心 → 中心移至组内均值 → 迭代收敛。",
+   next:"无监督分群、向量量化与检索聚类索引的基础算法。",
+   tags:["聚类","无监督学习","质心迭代"]},
+  {y:"1969", era:"pre", t:"《Perceptrons》与第一次 AI 寒冬", who:"Minsky & Papert",
+   pain:"单层线性分类器能否解决复杂逻辑？",
+   mech:"严格证明单层感知机无法解决线性不可分问题（如 XOR 异或），且当时多层网络缺乏训练法。",
+   next:"连接主义经费冻结十余年，直到反向传播普及才破冰。",
+   tags:["XOR 局限","非线性需求"]},
+
+  {y:"1984/86", era:"conn", t:"决策树：CART 与 ID3", who:"Breiman / Quinlan", day:"day08",
+   pain:"线性模型难以直接切分非线性、多条件分段规则。",
+   mech:"贪心遍历每个特征与切点，按基尼不纯度或信息增益选最纯分裂，递归建树。",
+   next:"无需梯度下降的树模型鼻祖，演化出随机森林与 GBDT 家族。",
+   tags:["决策树","信息增益","基尼系数"]},
+  {y:"1986", era:"conn", t:"反向传播（Backpropagation）", who:"Rumelhart, Hinton, Williams", star:true, day:"day33",
+   pain:"多层非线性网络参数众多，误差不知该由哪一层哪一个权重负责。",
+   mech:"利用微积分链式法则，把输出端损失的梯度逐层反向传回每一层权重（Nature 1986 推动普及）。",
+   next:"解开多层网络训练死结，成为今天所有深度学习框架 autograd 的引擎。",
+   tags:["链式法则","梯度回传","多层训练"]},
+  {y:"1989", era:"conn", t:"LeNet 卷积神经网络", who:"Yann LeCun", day:"day38",
+   pain:"全连接网络处理图像时参数爆炸且不具备平移不变性。",
+   mech:"局部卷积核滑窗 + 权值共享 + 池化下采样，结合反向传播实现端到端手写数字识别。",
+   next:"90 年代末处理全美约一成银行支票；奠定现代计算机视觉骨架。",
+   tags:["CNN","局部感受野","参数共享"]},
+  {y:"1997", era:"conn", t:"LSTM（长短期记忆网络）", who:"Hochreiter & Schmidhuber", day:"day46-47",
+   pain:"普通 RNN 处理长序列时梯度连乘导致消失或爆炸，记不住早期上下文。",
+   mech:"引入细胞状态与遗忘门、输入门、输出门，选择性保留或丢弃历史记忆。",
+   next:"在 2007–2016 年统治语音识别、手写识别与早期机器翻译。",
+   tags:["RNN","门控机制","长程记忆"]},
+
+  {y:"1995", era:"table", t:"支持向量机（SVM）", who:"Cortes & Vapnik",
+   pain:"如何找一条泛化最稳的分类边界，并处理低维不可分问题。",
+   mech:"最大化分类间隔（Max Margin），通过核技巧（Kernel Trick）隐式映射到高维空间。",
+   next:"在 90 年代末至深度学习复兴前长期统治小样本与文本分类任务。",
+   tags:["最大间隔","核函数","结构风险"]},
+  {y:"1995", era:"table", t:"AdaBoost", who:"Freund & Schapire", day:"day11",
+   pain:"单个弱分类器准确率有限，如何系统性提升。",
+   mech:"串行训练弱学习器，每一轮提高上一轮分错样本的权重，最终加权投票。",
+   next:"开创 Boosting 集成范式；2001 年用于 Viola-Jones 实时人脸检测。",
+   tags:["Boosting","样本加权","集成学习"]},
+  {y:"2001", era:"table", t:"随机森林 & 梯度提升树（GBDT）", who:"Breiman / Friedman", day:"day10-12",
+   pain:"单棵决策树极易过拟合，方差或偏差难以同时压低。",
+   mech:"随机森林用 Bootstrap 抽样 + 随机特征子集并行降方差；GBDT 让每棵新树拟合前面残差降偏差。",
+   next:"奠定表格数据双雄路线，直接催生 XGBoost / LightGBM。",
+   tags:["Bagging","残差拟合","降方差/降偏差"]},
+  {y:"2016", era:"table", t:"XGBoost & LightGBM", who:"陈天奇 / 微软", day:"day13-14",
+   pain:"传统 GBDT 在百万级特征与稀疏表格上训练慢、内存占用高。",
+   mech:"XGBoost 引入二阶泰勒展开与正则化；LightGBM 用直方图分箱与按叶生长提速数倍。",
+   next:"长期霸榜 Kaggle 表格竞赛，至今仍是风控、推荐等结构化场景主力。",
+   tags:["二阶梯度","直方图加速","表格 SOTA"]},
+
+  {y:"2006", era:"revival", t:"深度信念网络与“深度学习”复兴", who:"Hinton 等",
+   pain:"深层网络直接随机初始化训练极易陷入局部极值与梯度消失。",
+   mech:"提出逐层无监督预训练 + 有监督微调，并将“Deep Learning”重新推回主流视野。",
+   next:"重新点燃深层网络研究，为 GPU + 大数据爆发铺路。",
+   tags:["逐层预训练","深度表征"]},
+  {y:"2009", era:"revival", t:"ImageNet 数据集", who:"李飞飞团队",
+   pain:"早期数据集太小，深度网络一训就过拟合。",
+   mech:"众包标注 1400 万+张、2 万+类别图像，并设立 ILSVRC 年度挑战赛。",
+   next:"提供充足标注弹药库，直接催生 2012 年 AlexNet 奇点。",
+   tags:["大规模数据集","视觉基准"]},
+
+  {y:"2012", era:"golden", t:"AlexNet", who:"Krizhevsky, Sutskever, Hinton", star:true, day:"day39",
+   pain:"传统手工特征（SIFT/HOG）在 ImageNet 遇到精度天花板。",
+   mech:"8 层 CNN + GPU 并行训练 + ReLU 激活函数 + Dropout 正则，top-5 错误率从 26.2% 骤降至 15.3%。",
+   next:"引爆深度学习产业与学术浪潮，ReLU 和 Dropout 成为标准件。",
+   tags:["GPU 训练","ReLU","Dropout"]},
+  {y:"2013", era:"golden", t:"Word2Vec", who:"Mikolov 等",
+   pain:"One-Hot 词向量维度巨大且彼此正交，完全无法体现语义相似度。",
+   mech:"通过 CBOW / Skip-gram 预测上下文，将词压缩为稠密低维向量，支持语义类比运算。",
+   next:"确立 NLP 第一层 Embedding 查表范式。",
+   tags:["词向量","分布式表征","Embedding"],
+   pdf:P("1301.3781-Word2Vec.pdf"), zd:Z("Word2Vec-中文导读.html")},
+  {y:"2013", era:"golden", t:"DQN（深度 Q 网络）", who:"DeepMind (Mnih 等)", star:true,
+   pain:"传统强化学习只能处理低维状态表，看不懂高维图像像素。",
+   mech:"用 CNN 近似 Q 函数，引入经验回放（Experience Replay）与目标网络稳定训练。",
+   next:"打通深度表征与强化学习，直接铺路 AlphaGo。",
+   tags:["深度强化学习","经验回放","Q-Learning"],
+   pdf:P("1312.5602-DQN.pdf"), zd:Z("DQN-中文导读.html")},
+  {y:"2013", era:"golden", t:"VAE（变分自编码器）", who:"Kingma & Welling",
+   pain:"普通自编码器只能压缩还原，隐空间不连续，难以随机采样生成新样本。",
+   mech:"约束隐变量服从高斯分布（KL 散度 + 重建损失），用重参数化技巧打通梯度回传。",
+   next:"概率生成模型核心路线，后期 Latent Diffusion 即在其隐空间上做扩散。",
+   tags:["隐空间","概率生成","KL 散度"],
+   pdf:P("1312.6114-VAE.pdf"), zd:Z("VAE-中文导读.html")},
+  {y:"2014", era:"golden", t:"GAN（生成对抗网络）", who:"Ian Goodfellow", star:true,
+   pain:"逐像素 MSE 损失生成的图像往往模糊。",
+   mech:"生成器造假、判别器打假，二者零和博弈共同进化，逼近真实数据分布。",
+   next:"主导 2014–2020 图像生成，直到扩散模型兴起。",
+   tags:["对抗训练","生成器/判别器"],
+   pdf:P("1406.2661-GAN.pdf"), zd:Z("GAN-中文导读.html")},
+  {y:"2014", era:"golden", t:"Seq2Seq + Bahdanau Attention", who:"Sutskever / Bahdanau", star:true, day:"day49-51",
+   pain:"Seq2Seq 把整句压缩进单一固定向量，长句翻译信息严重丢失。",
+   mech:"解码器每步计算与编码器各词的相关度权重，动态加权汇总上下文（首次系统引入注意力）。",
+   next:"2016 年 Google 翻译全面切换为神经机器翻译（GNMT），并启发纯注意力架构。",
+   tags:["Encoder-Decoder","注意力权重","序列翻译"],
+   links:[
+     ["Seq2Seq PDF", P("1409.3215-Seq2Seq.pdf")], ["Seq2Seq 导读", Z("Seq2Seq-中文导读.html")],
+     ["注意力 PDF", P("1409.0473-Bahdanau-Attention.pdf")], ["注意力导读", Z("Bahdanau-Attention-中文导读.html")]
+   ]},
+  {y:"2014", era:"golden", t:"Adam 优化器", who:"Kingma & Ba", star:true, day:"day35",
+   pain:"标准 SGD 学习率固定，遇到狭长损失峡谷时震荡且收敛慢。",
+   mech:"结合动量（一阶矩）与 RMSProp 自适应步长（二阶矩），为每个参数动态调步长。",
+   next:"衍生出 AdamW（解耦权重衰减），成为大模型训练默认优化器。",
+   tags:["一阶/二阶矩","自适应学习率","AdamW"],
+   pdf:P("1412.6980-Adam.pdf"), zd:Z("Adam-中文导读.html")},
+  {y:"2015", era:"golden", t:"BatchNorm & LayerNorm", who:"Ioffe & Szegedy / Ba 等", day:"day40",
+   pain:"深层网络每层输入分布不断漂移，导致训练极度敏感。",
+   mech:"BatchNorm 跨样本归一化；2016 年 LayerNorm 改在单样本内部跨特征归一化，更适配变长序列。",
+   next:"LayerNorm / RMSNorm 成为 Transformer 标配。",
+   tags:["内部协变量偏移","归一化","LayerNorm"],
+   pdf:P("1502.03167-BatchNorm.pdf"), zd:Z("BatchNorm-中文导读.html")},
+  {y:"2015", era:"golden", t:"ResNet（残差网络）", who:"何恺明等", star:true, day:"day42",
+   pain:"网络超过几十层后出现退化，训练误差不降反升。",
+   mech:"引入恒等跳跃连接 y = F(x) + x，让网络只需学习残差变化，梯度可直达浅层。",
+   next:"突破千层训练瓶颈；残差连接写进几乎所有现代架构（含 Transformer）。",
+   tags:["跳跃连接","残差学习","梯度高速公路"],
+   pdf:P("1512.03385-ResNet.pdf"), zd:Z("ResNet-中文导读.html")},
+  {y:"2015", era:"golden", t:"U-Net 与 YOLOv1", who:"Ronneberger / Redmon",
+   pain:"像素级分割需保留空间细节；目标检测需要端到端实时速度。",
+   mech:"U-Net 采用对称编解码 + 跨层拼接；YOLO 把检测做成单阶段回归框。",
+   next:"U-Net 后来成为早期扩散模型的核心去噪骨架。",
+   tags:["编解码跳跃拼接","单阶段检测"],
+   links:[
+     ["U-Net PDF", P("1505.04597-U-Net.pdf")], ["U-Net 导读", Z("U-Net-中文导读.html")],
+     ["YOLO PDF", P("1506.02640-YOLOv1.pdf")], ["YOLO 导读", Z("YOLO-中文导读.html")]
+   ]},
+  {y:"2016", era:"golden", t:"AlphaGo", who:"DeepMind",
+   pain:"围棋状态空间远超穷举极限（~10^170），传统搜索失效。",
+   mech:"策略网络 + 价值网络（CNN）+ 蒙特卡洛树搜索（MCTS），监督预训练加自我对弈强化学习。",
+   next:"4:1 击败李世石，验证“深度表征 + 树搜索”威力，启发后来的推理搜索。",
+   tags:["MCTS","策略/价值网络","自博弈"]},
+
+  {y:"2017.06", era:"llm", t:"Transformer《Attention Is All You Need》", who:"Vaswani 等 (Google)", star:true, day:"day54-55",
+   pain:"RNN 串行计算无法 GPU 并行，且长距离依赖经过多步传播容易衰减。",
+   mech:"完全抛弃循环与卷积，用缩放点积自注意力（Q/K/V）+ 多头注意力 + 位置编码 + 残差/LayerNorm/FFN 直接建模全局任意两词关系。",
+   next:"从机器翻译 SOTA 演变为统治 NLP、CV、多模态与科学计算的统一底座。",
+   tags:["Self-Attention","Q/K/V","Multi-Head","Positional Encoding"],
+   pdf:P("1706.03762-Attention-Is-All-You-Need.pdf"), zd:Z("Attention-Is-All-You-Need-中文导读.html")},
+  {y:"2017.12", era:"llm", t:"AlphaZero", who:"DeepMind",
+   pain:"AlphaGo 仍依赖人类棋谱做监督初始化，受限于人类棋力上限。",
+   mech:"零人类棋谱，纯从规则出发通过自我对弈 + MCTS 迭代强化，3 天超越人类千年积累。",
+   next:"验证“无监督自博弈产生超人类策略”路线，成为后续 RSI / 纯 RL 推理的思想前身。",
+   tags:["零样本自博弈","通用棋类","纯强化学习"],
+   pdf:P("1712.01815-AlphaZero.pdf"), zd:Z("AlphaZero-中文导读.html")},
+  {y:"2018", era:"llm", t:"ELMo / GPT-1 / BERT", who:"AllenAI / OpenAI / Google", day:"day58",
+   pain:"Word2Vec 每个词只有一个固定向量，无法解决一词多义，且下游任务需从头训。",
+   mech:"GPT-1 用 Decoder 单向自回归“预训练 + 微调”；BERT 用 Encoder 掩码填空（MLM）做双向上下文理解，横扫 11 项基准。",
+   next:"确立「大模型预训练 + 下游适配」的现代 NLP 范式。",
+   tags:["Pretrain-Finetune","Decoder-only","Encoder-only","MLM"],
+   links:[
+     ["ELMo PDF", P("1802.05365-ELMo.pdf")], ["ELMo 导读", Z("ELMo-中文导读.html")],
+     ["GPT-1 PDF", P("GPT-1-Improving-Language-Understanding-Generative-Pretraining.pdf")], ["GPT-1 导读", Z("GPT-1-中文导读.html")],
+     ["BERT PDF", P("1810.04805-BERT.pdf")], ["BERT 导读", Z("BERT-中文导读.html")]
+   ]},
+  {y:"2019", era:"llm", t:"GPT-2", who:"OpenAI",
+   pain:"有监督微调仍需要大量下游标注数据。",
+   mech:"扩增至 15 亿参数 + WebText 语料，提出“语言模型即无监督多任务学习器”，零样本即可做摘要与问答。",
+   next:"验证生成式自回归路线在规模扩大后的多任务潜力。",
+   tags:["Zero-shot","自回归生成","Pre-Norm 演进"],
+   pdf:P("GPT-2-Language-Models-Unsupervised-Multitask-Learners.pdf"), zd:Z("GPT-2-中文导读.html")},
+  {y:"2020.01", era:"llm", t:"Scaling Laws（缩放定律）", who:"Kaplan 等 (OpenAI)", star:true, day:"day70",
+   pain:"大模型训练成本高昂，盲目堆参数或数据缺乏量化指导。",
+   mech:"实证发现测试损失与参数量 N、数据量 D、算力 C 呈平滑幂律关系（Power Law）。",
+   next:"给全行业押注大模型提供了可预测的“工程投资公式”。",
+   tags:["幂律缩放","算力预算","Loss 可预测"],
+   pdf:P("2001.08361-Scaling-Laws-Kaplan.pdf"), zd:Z("Scaling-Laws-中文导读.html")},
+  {y:"2020.05", era:"llm", t:"GPT-3（上下文学习）", who:"Brown 等 (OpenAI)", star:true, day:"day61",
+   pain:"每次换新任务都要重新微调模型权重。",
+   mech:"1750 亿参数涌现出 In-Context Learning（Few-shot）：不改权重，仅在 Prompt 里放几个示例即可完成新任务。",
+   next:"催生 Prompt 工程与大模型 API 商业生态。",
+   tags:["In-Context Learning","Few-shot","Prompt"],
+   pdf:P("2005.14165-GPT-3.pdf"), zd:Z("GPT-3-中文导读.html")},
+  {y:"2020.05", era:"llm", t:"RAG（检索增强生成）", who:"Lewis 等 (Meta)", star:true, day:"day85",
+   pain:"参数化知识会过时、易产生幻觉，且私有知识难以塞进权重。",
+   mech:"先用向量/关键词检索外部知识库拿到相关片段，再拼接到上下文交给生成器作答。",
+   next:"演进出 Dense Retrieval、Rerank、Self-RAG、GraphRAG，成为企业落地标配。",
+   tags:["向量检索","外挂记忆","抗幻觉"],
+   pdf:P("2005.11401-RAG-Retrieval-Augmented-Generation.pdf"), zd:Z("RAG-中文导读.html")},
+  {y:"2020.06", era:"llm", t:"DDPM → Latent Diffusion（Stable Diffusion）", who:"Ho 等 / Rombach 等",
+   pain:"GAN 训练极不稳定且易模式坍塌；直接在像素空间做扩散算力太贵。",
+   mech:"DDPM 通过逐步加噪与学习去噪生成图像；2021 年 LDM 将扩散搬进 VAE 压缩后的隐空间，大幅降本。",
+   next:"2022 年 Stable Diffusion 开源引爆 AI 绘画；后续演化为 DiT（Diffusion Transformer）。",
+   tags:["扩散模型","去噪","隐空间生成"],
+   links:[
+     ["DDPM PDF", P("2006.11239-DDPM.pdf")], ["DDPM 导读", Z("DDPM-中文导读.html")],
+     ["SD PDF", P("2112.10752-Latent-Diffusion-StableDiffusion.pdf")], ["SD 导读", Z("Latent-Diffusion-StableDiffusion-中文导读.html")]
+   ]},
+  {y:"2020.10", era:"llm", t:"ViT（Vision Transformer）", who:"Dosovitskiy 等 (Google)",
+   pain:"CV 依赖 CNN 局部归纳偏置，与 NLP 的 Transformer 架构割裂。",
+   mech:"把图像切分为 16×16 Patch 展平为序列 Token，加位置编码后直接送入标准 Transformer Encoder。",
+   next:"打通视觉与语言统一架构，成为多模态大模型（VLM）的视觉编码底座。",
+   tags:["Patch Embedding","视觉注意力","架构统一"],
+   pdf:P("2010.11929-ViT.pdf"), zd:Z("ViT-中文导读.html")},
+  {y:"2021.01", era:"llm", t:"Switch Transformer（MoE 稀疏专家）", who:"Fedus 等 (Google)",
+   pain:"稠密模型参数越大，每个 token 推理计算量线性暴涨。",
+   mech:"将 FFN 替换为多个专家网络（Experts），通过门控路由（Router）对每个 token 只激活少数专家。",
+   next:"奠定现代超大规模稀疏模型（Mixtral、DeepSeek-V3/R1）的高性价比架构。",
+   tags:["MoE","稀疏激活","路由门控"],
+   pdf:P("2101.03961-Switch-Transformer.pdf")},
+  {y:"2021.03", era:"llm", t:"CLIP（图文对比学习）", who:"Radford 等 (OpenAI)",
+   pain:"传统视觉模型只能识别固定分类列表，无法理解开放自然语言。",
+   mech:"4 亿图文对做对比学习，拉近配对图文向量、推远不配对向量，把图像和文本对齐到同一语义空间。",
+   next:"成为文生图（SD）与多模态大模型（LLaVA、Qwen-VL）的核心桥梁。",
+   tags:["对比学习","跨模态对齐","Zero-shot 视觉"],
+   pdf:P("2103.00020-CLIP.pdf"), zd:Z("CLIP-中文导读.html")},
+  {y:"2021.04", era:"llm", t:"RoPE（旋转位置编码）", who:"苏剑林等",
+   pain:"绝对位置编码外推长度差，相对位置编码工程实现偏慢。",
+   mech:"通过复数/二维旋转矩阵把绝对位置乘到 Q、K 上，使内积天然只依赖相对位置差。",
+   next:"被 LLaMA、Qwen、DeepSeek、Mistral 等几乎所有现代开源 LLM 采用。",
+   tags:["相对位置","长度外推","旋转矩阵"],
+   pdf:P("2104.09864-RoPE.pdf")},
+  {y:"2021.06", era:"llm", t:"LoRA（低秩适配微调）", who:"Hu 等 (Microsoft)", star:true, day:"day74-76",
+   pain:"全参数微调大模型需要存全套梯度与优化器状态，显存爆炸。",
+   mech:"冻结原权重矩阵 W，仅旁挂两个低秩小矩阵 A·B（秩 r 远小于维度），训练参数量骤降百倍。",
+   next:"微调平民化基石，后续衍生出 QLoRA（4-bit 量化 + LoRA）。",
+   tags:["PEFT","低秩分解","高效微调"],
+   pdf:P("2106.09685-LoRA.pdf"), zd:Z("LoRA-中文导读.html")},
+  {y:"2022.01", era:"llm", t:"Chain-of-Thought（思维链）& Self-Consistency", who:"Wei 等 / Wang 等", day:"day81",
+   pain:"直接让大模型吐答案，在多步数学和逻辑推理上极易出错。",
+   mech:"引导模型先把中间推理步骤写出来（CoT）；Self-Consistency 采样多条思维链投票取众数。",
+   next:"开启“用更多推理 Token 换更高准确率”的范式，直接影响 o1/R1。",
+   tags:["CoT","多步推理","推理时集成"],
+   links:[
+     ["CoT PDF", P("2201.11903-Chain-of-Thought.pdf")], ["CoT 导读", Z("Chain-of-Thought-中文导读.html")],
+     ["SC PDF", P("2203.11171-Self-Consistency.pdf")], ["SC 导读", Z("Self-Consistency-中文导读.html")]
+   ]},
+  {y:"2022.03", era:"llm", t:"Chinchilla 最优缩放律", who:"Hoffmann 等 (DeepMind)",
+   pain:"Kaplan 律低估了训练数据量的重要性，导致大模型普遍“参数过大、训练不足”。",
+   mech:"固定算力预算下，参数量与训练 Token 数应同比例放大（约每参数配 20 个 Token）。",
+   next:"指导 LLaMA、Qwen 等以更小参数量训更充分数据，推理成本大幅下降。",
+   tags:["计算最优","Token/参数配比"],
+   pdf:P("2203.15556-Chinchilla.pdf"), zd:Z("Chinchilla-中文导读.html")},
+  {y:"2022.03", era:"llm", t:"InstructGPT（RLHF 三阶段对齐）", who:"Ouyang 等 (OpenAI)", star:true, day:"day77-79",
+   pain:"纯预训练模型只会“续写文本”，不听指令、易胡说或输出有害内容。",
+   mech:"SFT（有监督指令微调）→ RM（人类偏好打分奖励模型）→ PPO 强化学习对齐人类意图。",
+   next:"8 个月后直接孵化出 ChatGPT。",
+   tags:["SFT","Reward Model","PPO","RLHF"],
+   pdf:P("2203.02155-InstructGPT.pdf"), zd:Z("InstructGPT-中文导读.html")},
+  {y:"2022.05", era:"llm", t:"FlashAttention", who:"Tri Dao 等", star:true,
+   pain:"标准注意力需把 N×N 注意力矩阵反复读写 HBM 显存，长序列又慢又爆显存。",
+   mech:"利用 GPU SRAM 分块计算（Tiling）+ 在线 Softmax 重缩放，免去完整矩阵落盘，IO 复杂度大幅下降且数学等价。",
+   next:"突破长上下文训练与推理瓶颈（32k/128k/1M 上下文的物理基础）。",
+   tags:["IO 感知","SRAM 分块","长上下文"],
+   pdf:P("2205.14135-FlashAttention.pdf"), zd:Z("FlashAttention-中文导读.html")},
+  {y:"2022.10", era:"llm", t:"ReAct（推理 + 行动交错）", who:"Yao 等", star:true,
+   pain:"纯 CoT 无法获取外部实时信息；纯行动模型缺乏规划与纠错。",
+   mech:"让模型按 Thought → Action（调用工具）→ Observation（观察结果）循环推进任务。",
+   next:"成为现代 AI Agent 工具调用循环的通用骨架。",
+   tags:["Thought-Action-Obs","工具调用","Agent 环"],
+   pdf:P("2210.03629-ReAct.pdf")},
+  {y:"2022.11", era:"llm", t:"ChatGPT 发布", who:"OpenAI", star:true,
+   pain:"强能力大模型长期停留在研究与补全接口，普通用户难以上手。",
+   mech:"RLHF 对齐 + 多轮对话界面，2 个月破 1 亿用户。",
+   next:"彻底引爆生成式 AI 全行业应用浪潮。",
+   tags:["对话对齐","产品奇点"]},
+
+  {y:"2023.02", era:"agent", t:"LLaMA 开源生态爆发", who:"Meta / Mistral", day:"day71",
+   pain:"闭源 API 无法私有化，开源模型当时效果远逊闭源。",
+   mech:"Meta 按 Chinchilla 律放出 LLaMA 权重（配合 RoPE、SwiGLU、RMSNorm）；随后 Llama-2、Mistral 7B（GQA+滑动窗口）跟进。",
+   next:"引爆 Alpaca/Vicuna 微调与本地推理（llama.cpp/Ollama）生态。",
+   tags:["SwiGLU","RMSNorm","GQA","开源权重"],
+   links:[
+     ["LLaMA PDF", P("2302.13971-LLaMA-1.pdf")], ["LLaMA 导读", Z("LLaMA-1-中文导读.html")],
+     ["Llama-2 PDF", P("2307.09288-Llama-2.pdf")], ["Llama-2 导读", Z("Llama-2-中文导读.html")],
+     ["Mistral PDF", P("2310.06825-Mistral-7B.pdf")], ["Mistral 导读", Z("Mistral-7B-中文导读.html")]
+   ]},
+  {y:"2023.03", era:"agent", t:"GPT-4（多模态与复杂推理）", who:"OpenAI", star:true,
+   pain:"早期模型在复杂逻辑、代码工程、视觉理解上仍不稳定。",
+   mech:"大规模多模态预训练 + 更强对齐，支持长上下文、Function Calling 与代码解释器。",
+   next:"推动 AI 应用从聊天玩具走向生产力与 Agent 系统。",
+   tags:["多模态","Function Calling"],
+   pdf:P("2303.08774-GPT-4-Report.pdf"), zd:Z("GPT-4-中文导读.html")},
+  {y:"2023.05", era:"agent", t:"QLoRA 与 DPO", who:"Dettmers 等 / Rafailov 等", day:"day75,78",
+   pain:"LoRA 微调大模型显存仍偏高；PPO 需同时维护 4 个模型，训练极不稳定。",
+   mech:"QLoRA 用 NF4 4-bit 量化底座 + LoRA 实现单卡微调 65B；DPO 推导出闭式解，跳过奖励模型直接用偏好对优化策略。",
+   next:"把后训练（Post-training）门槛压到个人与小团队可及。",
+   tags:["NF4 量化","Direct Preference","免奖励模型"],
+   links:[
+     ["QLoRA PDF", P("2305.14314-QLoRA.pdf")], ["QLoRA 导读", Z("QLoRA-中文导读.html")],
+     ["DPO PDF", P("2305.18290-DPO.pdf")], ["DPO 导读", Z("DPO-中文导读.html")]
+   ]},
+  {y:"2023.06", era:"agent", t:"I-JEPA（联合嵌入预测架构）", who:"Yann LeCun / Meta", star:true,
+   pain:"像素级/Token 级自回归生成把大量算力浪费在预测不可控的纹理细节上，缺乏抽象世界模型。",
+   mech:"在抽象表征（Embedding）空间中用上下文块预测目标块表征，配合 EMA 目标编码器与防坍缩设计，不重建像素。",
+   next:"2024 年拓展至视频 V-JEPA，成为非生成式「世界模型」核心路线。",
+   tags:["JEPA","隐空间预测","世界模型","防坍缩"]},
+  {y:"2023.09", era:"agent", t:"vLLM（PagedAttention）", who:"Kwon 等 (UC Berkeley)", day:"day87",
+   pain:"自回归推理的 KV Cache 占用巨量连续显存，碎片严重且并发受限。",
+   mech:"借鉴操作系统虚拟内存分页机制，将 KV Cache 切分为非连续物理块按需分配与共享。",
+   next:"推理吞吐提升数倍，成为生产级 LLM 服务标准引擎。",
+   tags:["KV Cache","显存分页","高吞吐推理"],
+   pdf:P("2309.06180-vLLM-PagedAttention.pdf"), zd:Z("vLLM-中文导读.html")},
+  {y:"2023", era:"agent", t:"Toolformer / MemGPT / 多智能体框架", who:"Meta / UC Berkeley / Microsoft",
+   pain:"单轮对话模型缺少长期记忆、工具边界与多角色协作机制。",
+   mech:"Toolformer 自学插 API；MemGPT 仿操作系统设计分层上下文记忆；AutoGen / MetaGPT 规范多 Agent 协作流。",
+   next:"为工程化 Agent（LangGraph、记忆审计、多 Agent 编码）定型。",
+   tags:["分层记忆","工具调用","Multi-Agent"],
+   links:[
+     ["Toolformer PDF", P("2302.04761-Toolformer.pdf")], ["Toolformer 导读", Z("Toolformer-中文导读.html")],
+     ["MemGPT PDF", P("2310.08560-MemGPT.pdf")],
+     ["AutoGen PDF", P("2308.08155-AutoGen.pdf")], ["AutoGen 导读", Z("AutoGen-中文导读.html")],
+     ["MetaGPT PDF", P("2308.00352-MetaGPT.pdf")], ["MetaGPT 导读", Z("MetaGPT-中文导读.html")]
+   ]},
+  {y:"2024", era:"agent", t:"GRPO / o1（Test-Time Compute）/ DeepSeek-V3 / MCP", who:"DeepSeek / OpenAI / Anthropic", day:"day79",
+   pain:"预训练算力边际收益放缓；PPO 价值网络显存开销大；Agent 接外部工具碎片化。",
+   mech:"GRPO 用组内相对奖励省掉 Critic 网络；o1 验证推理期算力缩放（Test-Time Scaling）；DeepSeek-V3 集成 MLA + 细粒度 MoE；Anthropic 推出 MCP 统一工具协议。",
+   next:"打响推理模型竞赛与 Agent 协议标准化。",
+   tags:["GRPO","Test-Time Scaling","MLA","MCP 协议"],
+   links:[
+     ["GRPO PDF", P("2402.03300-GRPO-DeepSeekMath.pdf")], ["GRPO 导读", Z("GRPO-中文导读.html")],
+     ["DeepSeek-V3 PDF", P("2412.19437-DeepSeek-V3.pdf")], ["DeepSeek-V3 导读", Z("DeepSeek-V3-中文导读.html")]
+   ]},
+  {y:"2025.01", era:"agent", t:"DeepSeek-R1（纯 RL 涌现长推理）", who:"DeepSeek", star:true,
+   pain:"高质量长思维链标注数据极度稀缺，监督模仿存在上限。",
+   mech:"对可验证任务（数学/代码）直接用纯规则奖励做大规模 GRPO 强化学习，模型自发涌现反思、回溯与长思维链。",
+   next:"开源权重与推理平权，推动“可验证奖励强化学习（RLVR）”成为主流。",
+   tags:["RLVR","长思维链涌现","自我反思"],
+   pdf:P("2501.12948-DeepSeek-R1.pdf"), zd:Z("DeepSeek-R1-中文导读.html")},
+  {y:"2025–2026", era:"agent", t:"CUA、记忆审计、快慢扩散推理与 RSI 探索", who:"前沿方向", star:true,
+   pain:"Agent 如何安全操控真实电脑环境？如何突破静态权重与人工标注上限实现持续自我进化？",
+   mech:"原生 GUI 电脑操控（Qwen-CUA）、Agent 记忆淘汰与审计、块扩散投机解码（DFlash）；前沿向 RSI（递归自我改进：自我出题/验证/合成数据/策略自迭代）与世界模型（JEPA）合流。",
+   next:"AI 应用工程师与自演化智能体的当前最前线。",
+   tags:["CUA","记忆审计","Speculative Decoding","RSI 递归自改进"],
+   links:[
+     ["Qwen-CUA PDF", P("2608.02352-Qwen-CUA-Native-Computer-Use.pdf")], ["Qwen-CUA 导读", Z("Qwen-CUA-中文导读.html")],
+     ["记忆审计 PDF", P("2609.08279-Agent-Memory-Eviction-Audit.pdf")], ["记忆审计导读", Z("Agent-Memory-Eviction-Audit-中文导读.html")],
+     ["DFlash PDF", P("2602.06036-DFlash-Block-Diffusion-Speculative-Decoding.pdf")], ["DFlash 导读", Z("DFlash-中文导读.html")]
+   ]}
+];
+
+const chipsEl = document.getElementById("chips");
+const tlEl = document.getElementById("tl");
+const searchEl = document.getElementById("search");
+const starBtn = document.getElementById("starOnly");
+const countInfo = document.getElementById("countInfo");
+
+let activeEra = "all";
+let starOnly = false;
+let query = "";
+
+function buildChips() {
+  const allChip = document.createElement("span");
+  allChip.className = "chip on";
+  allChip.textContent = "全部阶段";
+  allChip.onclick = () => { activeEra = "all"; render(); };
+  chipsEl.appendChild(allChip);
+
+  ERAS.forEach(e => {
+    const c = document.createElement("span");
+    c.className = "chip";
+    c.textContent = e.n;
+    c.dataset.k = e.k;
+    c.onclick = () => { activeEra = activeEra === e.k ? "all" : e.k; render(); };
+    chipsEl.appendChild(c);
+  });
+}
+
+searchEl.addEventListener("input", e => {
+  query = e.target.value.trim().toLowerCase();
+  render();
+});
+
+starBtn.addEventListener("click", () => {
+  starOnly = !starOnly;
+  starBtn.classList.toggle("on", starOnly);
+  render();
+});
+
+function render() {
+  document.querySelectorAll(".chip").forEach(ch => {
+    ch.classList.toggle("on", ch.dataset.k ? ch.dataset.k === activeEra : activeEra === "all");
+  });
+
+  const filtered = DATA.filter(it => {
+    if (activeEra !== "all" && it.era !== activeEra) return false;
+    if (starOnly && !it.star) return false;
+    if (query) {
+      const hay = [it.y, it.t, it.who, it.pain, it.mech, it.next, ...(it.tags || [])]
+        .filter(Boolean).join(" ").toLowerCase();
+      if (!hay.includes(query)) return false;
+    }
+    return true;
+  });
+
+  countInfo.textContent = `当前显示 ${filtered.length} / ${DATA.length} 个技术节点`;
+  tlEl.innerHTML = "";
+
+  filtered.forEach(it => {
+    const era = ERAS.find(e => e.k === it.era);
+    const div = document.createElement("div");
+    div.className = "item";
+    div.style.setProperty("--c", era.c);
+
+    let links = [];
+    if (it.pdf) links.push(`<a href="${it.pdf}">论文 PDF</a>`);
+    if (it.zd)  links.push(`<a href="${it.zd}">中文导读</a>`);
+    if (it.links) links = links.concat(it.links.filter(([t, h]) => h).map(([t, h]) => `<a href="${h}">${t}</a>`));
+
+    const tagsHtml = (it.tags || []).map(tg => `<span class="tag"># ${tg}</span>`).join("");
+
+    div.innerHTML = `
+      <h3>
+        <span class="yr">${it.y}</span>
+        ${it.star ? '<span class="star" title="里程碑">⭐</span>' : ""}
+        <span>${it.t}</span>
+        ${it.who ? `<span class="who">· ${it.who}</span>` : ""}
+        ${it.day ? `<span class="daytag">课程 ${it.day}</span>` : ""}
+      </h3>
+      <div class="grid-detail">
+        <div><span class="row-label">痛点：</span>${it.pain}</div>
+        <div><span class="row-label">机制：</span>${it.mech}</div>
+        <div><span class="row-label">演进：</span>${it.next}</div>
+      </div>
+      ${tagsHtml ? `<div class="tags">${tagsHtml}</div>` : ""}
+      ${links.length ? `<div class="links">${links.join("")}</div>` : ""}
+    `;
+    tlEl.appendChild(div);
+  });
+}
+
+buildChips();
+render();
+</script>
+</body>
+</html>

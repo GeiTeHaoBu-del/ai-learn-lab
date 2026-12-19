@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 技术概念深度轴（106 原子概念 · 从向量到 JEPA / RSI）</title>
+<style>
+  :root{
+    --bg:#0d1117; --card:#161b22; --card2:#1c222b; --line:#30363d; --fg:#e6edf3; --muted:#8b949e;
+    --l0:#8b949e; --l1:#d2a8ff; --l2:#7ee787; --l3:#ffa657; --l4:#f778ba; --l5:#79c0ff; --l6:#56d4dd; --l7:#ff7b72;
+    --done:#2ea043; --doing:#d29922; --accent:#58a6ff; --warn:#e3b341;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);
+    font-family:-apple-system,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;
+    line-height:1.6}
+  .wrap{max-width:1160px;margin:0 auto;padding:26px 18px 80px}
+  .topbar{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+  h1{font-size:1.6rem;margin:0 0 6px}
+  .sub{color:var(--muted);margin:0;font-size:.9rem}
+  .nav-link{color:#79c0ff;text-decoration:none;font-size:.85rem;border:1px solid var(--line);
+    background:var(--card);padding:6px 12px;border-radius:8px;white-space:nowrap}
+  .nav-link:hover{border-color:#79c0ff}
+
+  .progress-box{margin:14px 0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px}
+  .progress-top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;font-size:.85rem;margin-bottom:8px}
+  .bar-bg{height:8px;background:#21262d;border-radius:999px;overflow:hidden;display:flex}
+  .bar-done{background:var(--done);transition:width .25s}
+  .bar-doing{background:var(--doing);transition:width .25s}
+
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0}
+  .search{flex:1;min-width:220px;background:var(--card);border:1px solid var(--line);color:var(--fg);
+    padding:8px 12px;border-radius:8px;font-size:.87rem;outline:none}
+  .search:focus{border-color:var(--accent)}
+  .btn{border:1px solid var(--line);background:var(--card);color:var(--fg);
+    padding:7px 11px;border-radius:8px;cursor:pointer;font-size:.81rem}
+  .btn:hover{border-color:#484f58}
+  .btn.on{border-color:var(--warn);color:var(--warn);background:rgba(227,179,65,.1)}
+
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0 16px}
+  .chip{border:1px solid var(--line);background:var(--card);color:var(--fg);
+    padding:4px 10px;border-radius:999px;cursor:pointer;font-size:.78rem;user-select:none}
+  .chip.on{border-color:var(--warn);color:var(--warn)}
+
+  .focus-banner{display:none;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+    background:rgba(88,166,255,.1);border:1px solid rgba(88,166,255,.45);border-radius:10px;
+    padding:10px 14px;margin-bottom:16px;font-size:.86rem}
+  .focus-banner.show{display:flex}
+
+  .layer-section{margin-bottom:26px}
+  .layer-head{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding-bottom:6px;
+    border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .layer-badge{font-size:.75rem;font-weight:700;padding:2px 8px;border-radius:6px;color:#0d1117}
+  .layer-title{font-size:1.06rem;font-weight:700}
+  .layer-desc{color:var(--muted);font-size:.82rem}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(335px,1fr));gap:11px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 13px;
+    display:flex;flex-direction:column;gap:7px;transition:border-color .15s,opacity .2s}
+  .card:hover{border-color:#484f58}
+  .card.dim{opacity:.22}
+  .card.hl-target{border-color:var(--warn);box-shadow:0 0 0 1px var(--warn)}
+  .card.hl-up{border-color:#58a6ff;box-shadow:0 0 0 1px rgba(88,166,255,.5)}
+  .card.hl-down{border-color:#d2a8ff;box-shadow:0 0 0 1px rgba(210,168,255,.5)}
+  .card.flash{animation:flashBorder 1.2s ease}
+  @keyframes flashBorder{0%{box-shadow:0 0 0 3px var(--warn)}100%{box-shadow:none}}
+
+  .card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+  .tech-group{font-size:.72rem;color:var(--muted)}
+  .card-title{font-size:.95rem;font-weight:700;margin:2px 0 0;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+  .id-tag{font-family:monospace;font-size:.71rem;color:var(--muted);background:var(--card2);padding:1px 5px;border-radius:4px}
+
+  .status-pill{border:none;border-radius:999px;padding:3px 9px;font-size:.72rem;font-weight:600;
+    cursor:pointer;white-space:nowrap;color:#fff}
+  .st-done{background:var(--done)}
+  .st-doing{background:var(--doing)}
+  .st-todo{background:#30363d;color:#c9d1d9}
+
+  .badges{display:flex;flex-wrap:wrap;gap:5px}
+  .flag{font-size:.71rem;padding:1px 6px;border-radius:5px;border:1px solid var(--line);color:#e6edf3;background:var(--card2)}
+  .flag.core{border-color:rgba(126,231,135,.4);color:#7ee787}
+  .flag.hot{border-color:rgba(247,120,186,.4);color:#f778ba}
+  .flag.frontier{border-color:rgba(255,123,114,.45);color:#ff7b72}
+
+  .def{font-size:.85rem;color:var(--fg)}
+  .detail-box{font-size:.81rem;color:var(--muted);border-top:1px dashed var(--line);padding-top:7px;display:grid;gap:4px}
+  .detail-box b{color:var(--fg);font-weight:600}
+  .collapsed .detail-box{display:none}
+
+  .rel-row{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:2px}
+  .rel-lbl{font-size:.73rem;color:var(--muted)}
+  .rel-chip{font-size:.72rem;padding:1px 6px;border-radius:5px;cursor:pointer;border:1px solid var(--line);background:var(--card2)}
+  .rel-chip.req{color:#79c0ff;border-color:rgba(121,192,255,.3)}
+  .rel-chip.ext{color:#d2a8ff;border-color:rgba(210,168,255,.3)}
+  .rel-chip:hover{filter:brightness(1.25)}
+
+  .card-foot{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:auto;padding-top:3px}
+  .mini-btn{font-size:.72rem;padding:2px 8px;border-radius:6px;border:1px solid var(--line);
+    background:transparent;color:var(--muted);cursor:pointer}
+  .mini-btn:hover{color:var(--fg);border-color:#484f58}
+
+  footer{color:var(--muted);font-size:.82rem;margin-top:34px;border-top:1px solid var(--line);padding-top:14px}
+  footer code{background:var(--card);padding:1px 6px;border-radius:4px}
+</style>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<nav class="site-nav">
+  <div class="nav-inner">
+    <a class="brand" href="index.html"><span class="brand-dot"></span>AI 学习工作台</a>
+    <div class="nav-links">
+      <a href="index.html">首页</a>
+      <a class="active" href="depth-axis.html">概念深度轴</a>
+      <a href="timeline.html">技术时间轴</a>
+      <a href="labs/mlp-backprop.html">S1 MLP</a>
+      <a href="labs/mse-vs-ce.html">S2 交叉熵</a>
+    </div>
+  </div>
+</nav>
+<div class="wrap">
+  <div class="topbar">
+    <div>
+      <h1>AI 技术概念深度轴（106 个原子概念单元）</h1>
+      <p class="sub">从标量、导数、矩阵出发，逐层拆解 ML / DL / Transformer / 多模态 / 对齐推理 / Agent，直至世界模型 JEPA 与递归自改进 RSI。</p>
+    </div>
+    <a class="nav-link" href="timeline.html">← 切换到：技术提出时间轴</a>
+  </div>
+
+  <div class="progress-box">
+    <div class="progress-top">
+      <span id="progText">加载中...</span>
+      <span style="color:var(--muted)">点击状态徽章切换「已学 / 学习中 / 待学」（localStorage 自动保存）</span>
+    </div>
+    <div class="bar-bg">
+      <div class="bar-done" id="barDone" style="width:0%"></div>
+      <div class="bar-doing" id="barDoing" style="width:0%"></div>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <input class="search" id="search" type="text" placeholder="搜索概念、技术组、机制、误区、实践（如 QKV / RoPE / FlashAttention / GRPO / JEPA / RSI）...">
+    <button class="btn" id="statusFilter">状态：全部</button>
+    <button class="btn" id="toggleAll">折叠全部细节</button>
+    <button class="btn" id="resetProgress">重置默认进度</button>
+  </div>
+
+  <div class="chips" id="layerChips"></div>
+
+  <div class="focus-banner" id="focusBanner">
+    <span id="focusText"></span>
+    <div style="display:flex;gap:8px">
+      <button class="btn on" id="onlyChainBtn">仅看此依赖链</button>
+      <button class="btn" id="exitFocusBtn">退出追踪</button>
+    </div>
+  </div>
+
+  <div id="content"></div>
+
+  <footer>
+    配套 Markdown 版：<code>技术深入/AI技术概念深度轴.md</code> · 提出时间轴：<code>技术深入/AI技术时间轴.html</code><br>
+    图例：<span style="color:#79c0ff">蓝色标签 = 前置依赖</span> · <span style="color:#d2a8ff">紫色标签 = 延伸概念</span> · 点击关联标签可直接跳转，点击「🔍 追踪依赖链」高亮全链路。
+  </footer>
+</div>
+
+<script>
+const STORAGE_KEY = "ai_concept_depth_v2_106";
+
+const LAYERS = [
+  {id:"L0", name:"L0 · 数学、概率与优化底座", desc:"向量矩阵、微积分直觉、信息论、损失与泛化评估", color:"var(--l0)"},
+  {id:"L1", name:"L1 · 经典机器学习与特征工程", desc:"监督/非监督、SVM、树与集成、聚类降维、特征处理", color:"var(--l1)"},
+  {id:"L2", name:"L2 · 深度学习架构与训练工程", desc:"激活函数、MLP、反向传播、残差、归一化、优化器、CNN/RNN", color:"var(--l2)"},
+  {id:"L3", name:"L3 · 注意力与 Transformer 全拆解", desc:"分词、Embedding、位置编码/RoPE、QKV、Mask、GQA/MLA、FlashAttention、SSM", color:"var(--l3)"},
+  {id:"L4", name:"L4 · 预训练、推理引擎与多模态生成", desc:"Scaling Laws、MoE、采样、KV Cache、vLLM/投机解码、VAE/GAN/Diffusion、ViT/CLIP/VLM", color:"var(--l4)"},
+  {id:"L5", name:"L5 · 后训练、对齐与推理期缩放", desc:"SFT、LoRA/QLoRA、RM/PPO、DPO、CAI、GRPO/RLVR、CoT/PRM/Test-Time Scaling", color:"var(--l5)"},
+  {id:"L6", name:"L6 · Agent 工程栈、记忆与评测", desc:"Function Calling、ReAct、LangGraph、多智能体、MCP、高级RAG、分层记忆审计、Eval、CUA", color:"var(--l6)"},
+  {id:"L7", name:"L7 · 世界模型（JEPA）与递归自改进（RSI）", desc:"隐空间预测、双编码器与防坍缩、AC-JEPA 规划、Verifier、自博弈飞轮、元改进与安全边界", color:"var(--l7)"}
+];
+
+const CONCEPTS = [
+  // L0 (12)
+  {id:"c01", layer:"L0", tech:"线性代数基础", name:"标量、向量、点积与余弦相似度", status:"done", flags:["核心底座"],
+   def:"向量是有序数字列表；点积 a·b 衡量两向量方向一致程度与长度乘积，归一化后即余弦相似度。",
+   intuit:"Attention 算词间相关性、RAG 算文本相似度，底层都是点积或余弦。",
+   pit:"只看点积不除以模长会被向量长度干扰；特征未归一化时距离失真。",
+   req:[], ext:["c02","c05","c48","c49","c90"],
+   prac:"手算 [1,2]·[3,4]=11；冲刺总结 §10"},
+  {id:"c02", layer:"L0", tech:"线性代数基础", name:"矩阵乘法、转置与张量 Shape", status:"todo", flags:["核心底座","必考直觉"],
+   def:"把多条向量堆成矩阵 X，Y = XW + b 一次完成整批/整句变换；张量是多维数组如 [Batch, Seq, Dim]。",
+   intuit:"看懂 Shape 变换就能看懂 80% 模型源码；广播（Broadcasting）自动对齐维度。",
+   pit:"矩阵乘不满足交换律，[B,T,D] @ [D,H] -> [B,T,H] 必须内维相等。",
+   req:["c01"], ext:["c05","c27","c48","c49"],
+   prac:"NumPy 手写 (4,8) @ (8,16) 并观察广播加法"},
+  {id:"c03", layer:"L0", tech:"微积分基础", name:"导数、偏导数与梯度向量", status:"done", flags:["核心底座"],
+   def:"导数是单变量变化率（坡度）；偏导固定其他参数只看一个旋钮的杠杆；梯度是所有偏导组成的向量。",
+   intuit:"训练时未知数是权重 w 和偏置 b，输入 x 固定，所以 w 的杠杆系数是 x。",
+   pit:"把 x 当未知数求导（学校视角）而混淆训练时的未知数 w/b。",
+   req:["c01"], ext:["c04","c09","c28"],
+   prac:"日志/PREV/2026-10-12.md（杠杆拨格答疑）"},
+  {id:"c04", layer:"L0", tech:"微积分基础", name:"链式法则（复合函数求导）", status:"todo", flags:["核心底座"],
+   def:"若 y = f(g(x))，则 dy/dx = (dy/dg)·(dg/dx)，外层变化率乘以内层变化率。",
+   intuit:"神经网络叠了 100 层，最终损失对第 1 层的导数就是 100 个局部导数连乘。",
+   pit:"连乘项小于 1 会指数衰减（梯度消失），大于 1 会指数暴涨（梯度爆炸）。",
+   req:["c03"], ext:["c28","c30"],
+   prac:"手算 y=(2x+1)^2 在 x=1 处的导数"},
+  {id:"c05", layer:"L0", tech:"线性模型", name:"线性回归（y = w·x + b）", status:"done", flags:["核心底座"],
+   def:"用权重 w 和截距 b 对输入特征做线性组合，拟合连续数值输出。",
+   intuit:"特征每增加 1，预测变化 w（其他特征不变）。神经网络每个 Linear 层都是它。",
+   pit:"当真实关系是弧线时，线性模型再怎么练都会欠拟合（loss 平在高台）。",
+   req:["c01","c02"], ext:["c08","c14","c27"],
+   prac:"day03 房价线性回归；tools/plot_loss_underfit.py"},
+  {id:"c06", layer:"L0", tech:"概率基础", name:"概率分布、条件概率与极大似然", status:"done", flags:["核心底座"],
+   def:"用分布描述不确定性；条件概率 P(y|x) 表示给定输入出现某结果的概率；MLE 选使观测样本出现概率最大的参数。",
+   intuit:"分类任务训练本质就是最大化真实标签出现的概率。",
+   pit:"把输出概率 0.99 当成绝对确定，忽略校准误差。",
+   req:["c01"], ext:["c07","c14","c67"],
+   prac:"理解语言模型 P(next_token | prefix)"},
+  {id:"c07", layer:"L0", tech:"信息论基础", name:"信息量、熵、交叉熵与 KL 散度", status:"done", flags:["核心底座","必考直觉"],
+   def:"熵衡量分布不确定性；交叉熵 −log(p) 惩罚模型对正确答案的低置信；KL 散度衡量两个分布的差异。",
+   intuit:"交叉熵无封顶（0.99 错罚 4.6，0.9999 错罚 9.2），且把概率相乘变成对数相加。",
+   pit:"log(0) 导致 NaN，代码实现必加 epsilon 或用 log_softmax。",
+   req:["c06"], ext:["c08","c67","c77"],
+   prac:"tools/plot_penalty_shapes.py"},
+  {id:"c08", layer:"L0", tech:"训练目标", name:"损失函数族（MSE / MAE / BCE / CE / InfoNCE）", status:"done", flags:["核心底座"],
+   def:"MSE 平方误差对异常值敏感；MAE 绝对误差抗噪；交叉熵用于分类；InfoNCE 用于对比学习拉近正样本。",
+   intuit:"模型架构决定能力上限，损失函数决定模型往哪个方向优化。",
+   pit:"分类任务用 MSE 会因 Sigmoid 两端平坦导致梯度过小、学不动。",
+   req:["c05","c07"], ext:["c09","c14","c72"],
+   prac:"冲刺总结 §2 & §4"},
+  {id:"c09", layer:"L0", tech:"优化过程", name:"梯度下降变体（Batch / SGD / Mini-Batch）", status:"done", flags:["核心底座"],
+   def:"Batch GD 用全量算梯度稳但慢；SGD 单样本噪声大；Mini-Batch 折中，兼顾 GPU 并行与收敛稳定性。",
+   intuit:"训练循环核心三步：zero_grad → backward → step。",
+   pit:"学习率太大直接发散 NaN；不理解 Epoch（遍历全集）与 Step（更新一次）区别。",
+   req:["c03","c08"], ext:["c23","c34"],
+   prac:"tools/plot_loss_underfit.py"},
+  {id:"c10", layer:"L0", tech:"泛化理论", name:"偏差-方差权衡与不可约误差", status:"done", flags:["核心底座"],
+   def:"总误差 = 偏差²（模型太简单学不动/欠拟合）+ 方差（对训练噪声太敏感/过拟合）+ 不可约误差（世界随机性）。",
+   intuit:"人类标注员一致率往往就是监督模型的真实天花板。",
+   pit:"以为“loss 降不下去”一定是训练轮数不够，忽略了模型形状本身不够弯。",
+   req:["c08"], ext:["c15","c18","c19","c20"],
+   prac:"冲刺总结 §2 & §6"},
+  {id:"c11", layer:"L0", tech:"模型评估", name:"数据切分、数据泄露与交叉验证", status:"done", flags:["核心底座"],
+   def:"Train 训练、Val 调参模考、Test 封存终考；K-Fold 交叉验证看均值和波动判断稳定性。",
+   intuit:"反复对着验证集调参，验证集本身也会被过拟合。",
+   pit:"标准化先对全集算均值方差再切分（数据泄露）；把测试集当日常调试集。",
+   req:["c10"], ext:["c12","c94"],
+   prac:"冲刺总结 §9；学习测试.md"},
+  {id:"c12", layer:"L0", tech:"模型评估", name:"评估指标（Precision/Recall/F1、AUC、PPL）", status:"done", flags:["核心底座"],
+   def:"不平衡数据不看准确率：Precision 防误报，Recall 防漏报，F1 折中；PPL 困惑度测语言模型预测不确定性。",
+   intuit:"审核拦截要高 Recall，主动打扰用户的营销/拦截要高 Precision。",
+   pit:"99% 负样本全猜负也能拿 99% Accuracy，实际 Recall=0。",
+   req:["c11"], ext:["c94"],
+   prac:"冲刺总结 §9"},
+
+  // L1 (12)
+  {id:"c13", layer:"L1", tech:"学习范式", name:"监督 / 无监督 / 自监督 / 伪标注 / 主动学习", status:"done", flags:["核心底座"],
+   def:"监督靠人工逐条答案；无监督找内在结构；自监督从数据自身挖监督信号（如下一词预测）；伪标注与主动学习缓解缺标注。",
+   intuit:"大模型之所以能吃下互联网海量文本，靠的就是“无需人工标注的自监督”。",
+   pit:"混淆“定义了标签体系”与“拥有逐条标注数据”。",
+   req:["c06"], ext:["c14","c21","c58"],
+   prac:"冲刺总结 §1"},
+  {id:"c14", layer:"L1", tech:"经典分类", name:"逻辑回归、Logits 与 Softmax", status:"done", flags:["核心底座","必考直觉"],
+   def:"二分类用 Sigmoid(wx+b)；多分类先出原始分数 Logits，再经 Softmax 指数归一化为和为 1 的概率分布。",
+   intuit:"LLM 词表预测末端、Attention 权重归一化都是 Softmax。",
+   pit:"Softmax 指数可能溢出，工程上必先减去最大值 max(logits)。",
+   req:["c05","c08","c13"], ext:["c26","c49","c62"],
+   prac:"day02 Titanic 逻辑回归"},
+  {id:"c15", layer:"L1", tech:"正则化", name:"L1（Lasso）与 L2（Ridge）正则化", status:"todo", flags:["经典基础"],
+   def:"在损失函数后加惩罚项限制权重过大：L1 惩罚绝对值促使权重变 0（稀疏选特征），L2 惩罚平方压小权重（防抖动）。",
+   intuit:"给模型套上“复杂度税”，参数越大交税越多，逼它用简单规则拟合。",
+   pit:"正则系数过大导致欠拟合；L1 不可导处需用次梯度或近端优化。",
+   req:["c10"], ext:["c33","c34"],
+   prac:"对比观察 L1 与 L2 下的权重分布"},
+  {id:"c16", layer:"L1", tech:"核方法", name:"支持向量机（SVM）与核技巧", status:"todo", flags:["经典算法"],
+   def:"寻找离两类样本间隔（Margin）最宽的超平面；Kernel Trick 不显式升维即可在高维计算内积解决非线性。",
+   intuit:"决定边界的只有靠近边界的少数“支持向量”，其余样本删掉也不影响结果。",
+   pit:"大样本下核矩阵 O(N²) 计算与内存开销大，不适合百万级以上数据。",
+   req:["c01","c15"], ext:["c27"],
+   prac:"sklearn SVC 对比 linear 与 rbf 核边界"},
+  {id:"c17", layer:"L1", tech:"树模型", name:"决策树分裂（ID3 信息增益 / CART 基尼不纯度）", status:"done", flags:["经典算法"],
+   def:"遍历所有特征及相邻值中点切点，选出让子节点“最纯”的条件递归分裂，直到满足停止条件。",
+   intuit:"无需梯度下降，天然可解释且不怕特征量纲差异。",
+   pit:"对连续值只切轴平行阶梯边界；单棵深树极易过拟合杂讯。",
+   req:["c07","c10"], ext:["c18","c19","c20"],
+   prac:"day08 决策树"},
+  {id:"c18", layer:"L1", tech:"树模型", name:"决策树剪枝（预剪枝与后剪枝）", status:"done", flags:["经典算法"],
+   def:"预剪枝限制 max_depth、min_samples_leaf；后剪枝先长满再自底向上剪掉泛化增益不足的分枝。",
+   intuit:"不给树设刹车，它会为每条噪声样本单独划一个格子。",
+   pit:"max_depth 设太小会退化成欠拟合。",
+   req:["c17"], ext:["c19"],
+   prac:"调参对比 depth=2 vs depth=20 的训练/验证分差"},
+  {id:"c19", layer:"L1", tech:"集成学习", name:"Bagging 与随机森林（Random Forest）", status:"done", flags:["经典算法"],
+   def:"Bootstrap 有放回抽样 + 每次分裂随机抽部分特征，并行训多棵深树投票，通过错误独立性大幅降方差。",
+   intuit:"100 个彼此独立的普通医生投票，远胜 1 个偏科天才或 100 个抄同一份答案的人。",
+   pit:"如果树之间高度相关（没随机选特征），投票降方差效果大打折扣。",
+   req:["c10","c17","c18"], ext:["c20","c81"],
+   prac:"day10 随机森林"},
+  {id:"c20", layer:"L1", tech:"集成学习", name:"Boosting 演进（AdaBoost → GBDT → XGBoost / LightGBM）", status:"done", flags:["经典算法"],
+   def:"串行纠错：AdaBoost 加大错题权重；GBDT 让新树拟合前面残差；XGBoost 用二阶泰勒+正则；LightGBM 用直方图+按叶生长。",
+   intuit:"表格型结构化数据至今仍是 XGBoost/LightGBM 的天下，常胜神经网络。",
+   pit:"树太多或学习率太大容易把噪声也当残差学进去（过拟合）。",
+   req:["c10","c17"], ext:["c86"],
+   prac:"day11-14；冲刺总结 §7"},
+  {id:"c21", layer:"L1", tech:"无监督工具", name:"聚类算法（K-Means / DBSCAN / 轮廓系数）", status:"done", flags:["经典算法"],
+   def:"K-Means 迭代更新 K 个质心；DBSCAN 按密度连通长群并自动标噪声；轮廓系数评估组内紧凑/组间分离。",
+   intuit:"无标签时先分群看轮廓，有标签就别扔掉免费答案去聚类。",
+   pit:"K-Means 对初始中心与非球形簇敏感，对异常值敏感。",
+   req:["c01","c13"], ext:["c92"],
+   prac:"day15；冲刺总结 §8"},
+  {id:"c22", layer:"L1", tech:"无监督工具", name:"降维（PCA 主成分分析 / t-SNE / UMAP）", status:"done", flags:["经典算法"],
+   def:"PCA 线性投影到方差最大正交轴；t-SNE/UMAP 保留局部邻域拓扑，专用于高维 Embedding 2D 可视化。",
+   intuit:"降维不是挑旧特征，而是把相关旧特征加权拧成新坐标轴。",
+   pit:"t-SNE 图上的簇间绝对距离不能直接代表真实全局距离。",
+   req:["c02","c13"], ext:["c43","c90"],
+   prac:"day16；把 1536 维向量降到 2 维画图"},
+  {id:"c23", layer:"L1", tech:"特征工程", name:"特征缩放（标准化 vs 归一化）", status:"done", flags:["工程必备"],
+   def:"StandardScaler 减去均值除以标准差；MinMax 缩放到 [0,1]。消除量纲悬殊造成的狭长梯度峡谷。",
+   intuit:"坪数 10~200 和房龄 1~50 混在一起时，缩放能让梯度下降直奔谷底。",
+   pit:"树模型不需要缩放；神经网络和线性/SVM 模型必须缩放。",
+   req:["c09"], ext:["c32"],
+   prac:"冲刺总结 §10"},
+  {id:"c24", layer:"L1", tech:"特征工程", name:"类别编码（One-Hot/Target）与特征选择", status:"done", flags:["工程必备"],
+   def:"无序类别用 One-Hot 防造假顺序；高基数类别可用 Target Encoding 或 Embedding；剪掉噪声特征防过拟合。",
+   intuit:"One-Hot 查表就是神经网络 Embedding 层的数学等价原型。",
+   pit:"给城市北京/上海/深圳编 1/2/3 会误导线性模型以为深圳=3倍北京。",
+   req:["c01"], ext:["c43"],
+   prac:"day01-03 特征工程"},
+
+  // L2 (17)
+  {id:"c25", layer:"L2", tech:"神经网络起源", name:"MCP 神经元、感知机与 XOR 局限", status:"todo", flags:["DL 起点"],
+   def:"加权求和过阶跃函数输出 0/1；单层感知机只能画一条直线，无法解 XOR 异或交叉问题。",
+   intuit:"一条直线切不开对角分布的两类点，必须引入多层与非线性。",
+   pit:"以为增加单层输入特征就能解决所有非线性，忽略了交互项需求。",
+   req:["c05"], ext:["c26","c27"],
+   prac:"day32；手画 XOR 四个点验证一刀切不开"},
+  {id:"c26", layer:"L2", tech:"非线性核心", name:"激活函数族（Sigmoid/ReLU/GELU/SwiGLU）", status:"todo", flags:["DL 核心"],
+   def:"引入非线性变换：ReLU=max(0,x) 解决两端饱和；GELU 平滑概率门控；SwiGLU 双路门控成为现代 LLM FFN 标配。",
+   intuit:"没有激活函数，100 层线性矩阵乘 W1·W2·...·W100 依然等价于单层线性矩阵。",
+   pit:"ReLU 在负半轴导数为 0，学习率过大可能出现 Dead ReLU（神经元永久失活）。",
+   req:["c14","c25"], ext:["c27","c53"],
+   prac:"Python 画出 ReLU、GELU、SiLU 函数与导数曲线"},
+  {id:"c27", layer:"L2", tech:"前馈网络", name:"多层感知机（MLP / FFN）", status:"todo", flags:["DL 核心","Transformer 拆解"],
+   def:"输入 → 线性升维（如 4d）→ 激活函数 → 线性降维（回 d）；万能函数逼近器。",
+   intuit:"在 Transformer 中，Attention 负责词间搬运，FFN 负责对每个词单独消化并存储事实知识。",
+   pit:"忽略 FFN 占据了 Transformer 约 2/3 的参数量与计算量。",
+   req:["c02","c05","c25","c26"], ext:["c28","c53","c61"],
+   prac:"PyTorch 手写两层 Linear + GELU"},
+  {id:"c28", layer:"L2", tech:"自动微分", name:"计算图与反向传播（Backprop / Autograd）", status:"todo", flags:["DL 核心"],
+   def:"前向传播记录操作形成有向无环图并缓存中间激活值；反向传播按链式法则从损失倒推所有叶子参数梯度。",
+   intuit:"显存占用不仅来自模型权重，训练时往往大部分显存被中间激活值吃掉。",
+   pit:"推理时忘记加 torch.no_grad() 导致无意义构建计算图爆显存。",
+   req:["c03","c04","c27"], ext:["c29","c30","c34","c36"],
+   prac:"day33；不用 PyTorch 手写 2 层网络的前向与反向"},
+  {id:"c29", layer:"L2", tech:"初始化", name:"参数初始化（对称破缺、Xavier / Kaiming）", status:"todo", flags:["DL 核心"],
+   def:"不能全初始化为 0（否则所有神经元学到完全相同的梯度）；Xavier/Kaiming 按输入输出维度缩放方差。",
+   intuit:"让前向信号和反向梯度在经过几十层后方差依然保持在 1 附近。",
+   pit:"全零初始化导致隐藏层对称死锁。",
+   req:["c28"], ext:["c30","c32"],
+   prac:"验证全零初始化训练两层网络准确率卡死"},
+  {id:"c30", layer:"L2", tech:"深网瓶颈", name:"梯度消失 / 梯度爆炸与梯度裁剪", status:"todo", flags:["DL 核心"],
+   def:"多层连乘导致梯度指数级趋近 0（浅层学不动）或暴涨 NaN；Gradient Clipping 限制梯度总范数上限。",
+   intuit:"Clip_grad_norm_(1.0) 是大模型训练脚本的救命安全阀。",
+   pit:"把梯度爆炸引起的 NaN 误判成数据脏了。",
+   req:["c04","c28","c29"], ext:["c31","c32","c40"],
+   prac:"观察不裁剪梯度时 RNN 训练 loss 突变"},
+  {id:"c31", layer:"L2", tech:"深网稳定", name:"残差连接（ResNet Add）与跳跃拼接（Concat）", status:"todo", flags:["DL 核心","Transformer 拆解"],
+   def:"ResNet y = F(x) + x 让层只需学增量残差，梯度通过 +x 项无损直传浅层；U-Net 用 Concat 保留空间细节。",
+   intuit:"就算 F(x) 梯度很小，+x 的导数是 1，保证深网不会退化。",
+   pit:"跳跃相加要求输入输出维度一致（否则需 1×1 投影对齐）。",
+   req:["c30"], ext:["c32","c53","c69"],
+   prac:"pdfs/1512.03385-ResNet.pdf；day42"},
+  {id:"c32", layer:"L2", tech:"归一化", name:"BatchNorm / LayerNorm / RMSNorm 与 Pre-Norm", status:"todo", flags:["DL 核心","Transformer 拆解"],
+   def:"BatchNorm 跨样本归一化（依赖 batch 大小）；LayerNorm 单样本内跨特征归一化；RMSNorm 省去减均值更快；Pre-Norm 先 Norm 再进子层更稳。",
+   intuit:"把每层激活值拉回舒适区，防止深层训练分布剧烈漂移。",
+   pit:"推理时 BatchNorm 必须切 model.eval() 用滑动统计量；Transformer 几乎不用 BN 而用 LN/RMSNorm。",
+   req:["c23","c29","c30","c31"], ext:["c53"],
+   prac:"pdfs/1502.03167-BatchNorm.pdf；对比 Pre-Norm 与 Post-Norm"},
+  {id:"c33", layer:"L2", tech:"正则化", name:"Dropout、DropPath 与 Label Smoothing", status:"todo", flags:["DL 核心"],
+   def:"Dropout 随机屏蔽神经元防共适应；Label Smoothing 把 one-hot 的 1.0 软化为 0.9，防模型过度自信。",
+   intuit:"Dropout 在推理时自动关闭并按比例缩放期望值。",
+   pit:"现代千亿参数预训练通常只跑 1 个 Epoch，很多大模型预训练阶段甚至不用 Dropout。",
+   req:["c09","c15"], ext:["c53"],
+   prac:"day39 AlexNet"},
+  {id:"c34", layer:"L2", tech:"优化器", name:"Momentum → RMSProp → Adam / AdamW", status:"todo", flags:["DL 核心"],
+   def:"Momentum 累积历史梯度惯性冲过鞍点；RMSProp 按梯度平方缩放步长；Adam 结合二者；AdamW 把权重衰减从自适应项解耦。",
+   intuit:"AdamW 的 (m, v) 需要额外存 2 倍模型参数的显存（混合精度下优化器状态极其占显存）。",
+   pit:"误以为权重数量决定训练显存——其实 FP32 权重+梯度+AdamW 状态往往是纯权重显存的 6~8 倍。",
+   req:["c09","c15","c28"], ext:["c35","c36","c58"],
+   prac:"pdfs/1412.6980-Adam.pdf；day35"},
+  {id:"c35", layer:"L2", tech:"训练调度", name:"Learning Rate Warmup 与 Cosine 退火", status:"todo", flags:["训练工程"],
+   def:"训练初期步子从小慢慢放大（Warmup）防初始梯度震荡破坏参数；后期按余弦曲线缓缓降到最小学习率精细收敛。",
+   intuit:"没有 Warmup，AdamW 在前几十步的二阶矩估计不准极易炸 Loss。",
+   pit:"微调阶段直接用预训练峰值 LR 会瞬间破坏原有知识。",
+   req:["c34"], ext:["c58","c74"],
+   prac:"画出 Warmup + Cosine Decay 学习率曲线"},
+  {id:"c36", layer:"L2", tech:"训练工程", name:"混合精度（FP16/BF16）与激活重算", status:"todo", flags:["工程热点"],
+   def:"BF16 保留 FP32 的大指数范围防溢出且砍半显存；Gradient Checkpointing 丢弃部分中间激活、反向时重算以时间换显存。",
+   intuit:"现代大模型训练几乎全部用 BF16 混合精度。",
+   pit:"FP16 动态范围窄，不加 Loss Scaling 极易梯度下溢变 0。",
+   req:["c28","c34"], ext:["c56","c66"],
+   prac:"理解 BF16 为何比 FP16 更受大模型青睐"},
+  {id:"c37", layer:"L2", tech:"视觉卷积", name:"CNN 卷积原理（局部感受野、共享权值、Padding/Stride）", status:"todo", flags:["CV 基础"],
+   def:"小卷积核在图像上滑窗提取边缘纹理，整张图共享同一组核参数，大幅压低参数量并保留平移不变性。",
+   intuit:"浅层看边缘颜色，深层组合成眼睛车轮语义。",
+   pit:"全连接直接拍扁大图会导致参数爆炸且失去空间结构。",
+   req:["c02","c26"], ext:["c38","c71"],
+   prac:"day38 LeNet"},
+  {id:"c38", layer:"L2", tech:"视觉卷积", name:"池化（Pooling）、1×1 卷积与深度可分离卷积", status:"todo", flags:["CV 基础"],
+   def:"Max/Avg Pooling 降采样扩感受野；1×1 卷积跨通道线性融合/升降维；Depthwise 分离卷积大幅减算力。",
+   intuit:"1×1 卷积等价于对每个像素位置独立跑一个全连接层。",
+   pit:"分类任务最后常用 Global Average Pooling 替代大 FC 层防过拟合。",
+   req:["c37"], ext:["c69"],
+   prac:"计算标准卷积与深度可分离卷积参数量对比"},
+  {id:"c39", layer:"L2", tech:"传统序列", name:"Vanilla RNN 与 BPTT（随时间反向传播）", status:"todo", flags:["NLP 演进"],
+   def:"按时间步读入 x_t 并结合上一步隐藏状态 h_{t-1} 计算当前 h_t；训练需沿时间展开连乘梯度。",
+   intuit:"由于必须等 h_{t-1} 算完才能算 h_t，天然无法跨时间步 GPU 并行。",
+   pit:"长序列展开梯度连乘导致严重梯度消失，读到句尾已忘掉句首主语。",
+   req:["c28","c30"], ext:["c40","c41"],
+   prac:"对比 RNN 串行循环与矩阵并行速度"},
+  {id:"c40", layer:"L2", tech:"门控序列", name:"LSTM 与 GRU（门控记忆机制）", status:"todo", flags:["NLP 演进"],
+   def:"LSTM 用独立细胞状态做加法传输，靠遗忘门/输入门/输出门控制记忆增删；GRU 合并为更新门与重置门更轻量。",
+   intuit:"加法更新细胞状态就像时间轴上的“残差连接”，缓解梯度消失。",
+   pit:"虽然缓解了梯度消失，但依旧必须逐词串行计算，算力利用率低。",
+   req:["c30","c39"], ext:["c41","c45"],
+   prac:"day46-47"},
+  {id:"c41", layer:"L2", tech:"序列转换", name:"Seq2Seq（Encoder-Decoder）与 Teacher Forcing", status:"todo", flags:["NLP 演进"],
+   def:"Encoder 把变长输入压成上下文向量，Decoder 据此逐词生成；训练用真实上文（Teacher Forcing），推理用自己上一步生成（产生曝光偏差）。",
+   intuit:"单靠一个固定向量装下整篇长文，信息瓶颈极其严重。",
+   pit:"Exposure Bias：推理时前面错了一个词，后面步步偏。",
+   req:["c40"], ext:["c45","c52","c53"],
+   prac:"pdfs/1409.3215-Seq2Seq.pdf"},
+
+  // L3 (16)
+  {id:"c42", layer:"L3", tech:"文本预处理", name:"子词分词（BPE / WordPiece / SentencePiece）", status:"todo", flags:["NLP 基础"],
+   def:"从高频字符合并出常见子词（Subword），既避免词表无限膨胀，又解决生僻词变 <UNK> 问题。",
+   intuit:"Token 数决定计费与上下文窗口大小，常见英文单词 1~2 Token，中文汉字常占 1~2 Token。",
+   pit:"模型“看不到单个字母”（如数 Strawberry 有几个 r 常翻车），因为它在看 Token ID。",
+   req:["c24"], ext:["c43","c58"],
+   prac:"用 tiktoken 测试不同中英文和代码的切分结果"},
+  {id:"c43", layer:"L3", tech:"词表征", name:"Word2Vec（CBOW / Skip-gram / 负采样）", status:"todo", flags:["NLP 基础"],
+   def:"依据“上下文相似的词语义相近”，用浅层网络预测中心词或邻近词，学出稠密向量；负采样避免全词表 Softmax 计算爆炸。",
+   intuit:"国王 − 男人 + 女人 ≈ 女王；这是所有 Embedding 查表层的工业起点。",
+   pit:"静态词向量一词一向量，无法区分“苹果手机”和“吃苹果”。",
+   req:["c01","c22","c24","c42"], ext:["c44","c58"],
+   prac:"pdfs/1301.3781-Word2Vec.pdf"},
+  {id:"c44", layer:"L3", tech:"上下文表征", name:"ELMo（动态上下文词向量）", status:"todo", flags:["NLP 演进"],
+   def:"用双向 LSTM 在句子语境中动态生成每个词的向量，彻底解决一词多义。",
+   intuit:"同一个“苹果”，在不同句子里向量实时变化。",
+   pit:"底层仍是双向 RNN，预训练速度慢、难以扩到百亿级。",
+   req:["c40","c43"], ext:["c58"],
+   prac:"pdfs/1802.05365-ELMo.pdf"},
+  {id:"c45", layer:"L3", tech:"传统注意力", name:"Bahdanau & Luong 注意力（对齐打分）", status:"todo", flags:["Attention 起点"],
+   def:"Decoder 生成每个词时，对 Encoder 所有词的隐藏状态算相关度权重，加权求和得到当前动态上下文向量。",
+   intuit:"打破 Seq2Seq 单一固定向量瓶颈，翻译时可逐词“回头对照原句”。",
+   pit:"仍依附于 RNN 骨架，无法摆脱序列串行瓶颈。",
+   req:["c40","c41"], ext:["c48","c52"],
+   prac:"pdfs/1409.0473-Bahdanau-Attention.pdf"},
+  {id:"c46", layer:"L3", tech:"位置编码", name:"绝对位置编码（Sin/Cos 正余弦 PE & 可学习 PE）", status:"todo", flags:["Transformer 拆解"],
+   def:"纯自注意力是集合操作（打乱词序输出不变），必须把位置编号编码成向量加到词嵌入上。",
+   intuit:"正余弦波用不同频率代表不同尺度的位置偏移（类似二进制进位时钟）。",
+   pit:"训练时只见过 2048 长度，推理输入 4096 时绝对位置外推效果差。",
+   req:["c02"], ext:["c47","c48","c53"],
+   prac:"可视化 64 维正余弦位置编码热力图"},
+  {id:"c47", layer:"L3", tech:"位置编码演进", name:"旋转位置编码（RoPE）与长上下文外推（YaRN/ALiBi）", status:"todo", flags:["Transformer 拆解","工程热点"],
+   def:"RoPE 用二维旋转矩阵将绝对位置乘到 Q/K 上，使得点积 Q·K^T 天然只依赖相对位置差 (m−n)；YaRN 缩放基频拓展上下文长度。",
+   intuit:"现代开源 LLM（LLaMA/Qwen/DeepSeek）几乎全部采用 RoPE。",
+   pit:"不加缩放硬外推 RoPE，高频/低频相位混乱导致困惑度飙升。",
+   req:["c46"], ext:["c48","c54"],
+   prac:"pdfs/2104.09864-RoPE.pdf"},
+  {id:"c48", layer:"L3", tech:"Transformer 拆解", name:"自注意力核心：Q / K / V 线性投影", status:"todo", flags:["Transformer 拆解","核心中的核心"],
+   def:"每个输入向量 X 分别乘以三个可学习矩阵 W_Q, W_K, W_V，变出 Query（查询意图）、Key（索引特征）、Value（实际内容）。",
+   intuit:"就像查资料：拿着你的问题 Q，去比对每条资料的标题 K，按匹配度取出对应正文 V。",
+   pit:"Q、K 维度必须相同以便点积，V 维度可以不同（通常也取相同 d_k）。",
+   req:["c01","c02","c45","c46","c47"], ext:["c49","c50","c51","c52"],
+   prac:"论文精读/Attention-Is-All-You-Need-中文导读.html"},
+  {id:"c49", layer:"L3", tech:"Transformer 拆解", name:"缩放点积注意力（Q·K^T / √d_k）", status:"todo", flags:["Transformer 拆解"],
+   def:"Attention(Q,K,V) = softmax(Q·K^T / √d_k)·V；除以 √d_k 把方差稳在 1，防止 Softmax 落入梯度为 0 的饱和区。",
+   intuit:"一句话 N 个词两两算内积形成 N×N 注意力矩阵，任何两词路径长度永远是 O(1)。",
+   pit:"计算与显存复杂度为 O(N²)，这是长序列暴慢爆显存的根源。",
+   req:["c01","c02","c14","c48"], ext:["c50","c54","c56"],
+   prac:"手写 10 行 PyTorch Scaled Dot-Product Attention"},
+  {id:"c50", layer:"L3", tech:"Transformer 拆解", name:"多头注意力（Multi-Head Attention）", status:"todo", flags:["Transformer 拆解"],
+   def:"把 d_model 拆成 h 个独立子空间（头），每头独立算一组注意力，再 Concat 拼接过 W_O 投影融合。",
+   intuit:"相当于同时派 8~64 个专家去读句子：有的专注主谓语法，有的抓代词指代，有的看标点结构。",
+   pit:"多头并未增加总计算维度（h × d_head = d_model），却大幅丰富了关注模式。",
+   req:["c48","c49"], ext:["c53","c54"],
+   prac:"查看 bertviz 或模型内部不同 Head 的注意力热力图"},
+  {id:"c51", layer:"L3", tech:"Transformer 拆解", name:"注意力掩码（Causal Mask & Padding Mask）", status:"todo", flags:["Transformer 拆解"],
+   def:"在过 Softmax 前把不该看的位置（未来词或 Padding 填充符）设为 −∞，使 e^(−∞)=0 彻底屏蔽权重。",
+   intuit:"Causal Mask 是下三角可见矩阵，让自回归模型能一次性并行训练整句话而不作弊。",
+   pit:"必须在 Softmax **之前**填 −∞，填在 Softmax 之后会导致概率总和不为 1。",
+   req:["c48","c49"], ext:["c53","c58"],
+   prac:"打印 5×5 上三角 −inf Mask 经 Softmax 后的结果"},
+  {id:"c52", layer:"L3", tech:"Transformer 拆解", name:"交叉注意力（Cross-Attention）", status:"todo", flags:["Transformer 拆解"],
+   def:"Q 来自当前解码器（或文本 Query），而 K 和 V 来自另一个编码器（如原句英文、或 ViT 图像特征）。",
+   intuit:"是机器翻译、图生文、文生图条件控制等跨序列/跨模态融合的标准桥梁。",
+   pit:"纯 Decoder-only 大模型（如 GPT/Qwen 文本端）没有 Cross-Attention，只有 Self-Attention。",
+   req:["c41","c48"], ext:["c53","c70","c73"],
+   prac:"对照画出 Self-Attention 与 Cross-Attention 箭头图"},
+  {id:"c53", layer:"L3", tech:"Transformer 拆解", name:"完整 Transformer Block 与三类架构变体", status:"todo", flags:["Transformer 拆解","里程碑"],
+   def:"Norm → Multi-Head Attention → Add → Norm → FFN → Add；按有无 Mask 分 Encoder-only (BERT)、Decoder-only (GPT)、Enc-Dec (T5)。",
+   intuit:"输入 Embedding 与输出 LM Head 常共享权重（Weight Tying）省参数。",
+   pit:"Decoder-only 之所以胜出，是因为自回归统一接口、规模扩展极稳且适合各种生成任务。",
+   req:["c26","c27","c31","c32","c33","c46","c50","c51","c52"], ext:["c54","c58","c61","c71"],
+   prac:"pdfs/1706.03762-Attention-Is-All-You-Need.pdf"},
+  {id:"c54", layer:"L3", tech:"注意力优化", name:"MQA / GQA 与滑动窗口注意力", status:"todo", flags:["工程热点"],
+   def:"MHA 每个头配一套 KV；MQA 所有头共用 1 套 KV；GQA 折中每组头共享 1 套 KV，大幅削减推理 KV Cache 显存。",
+   intuit:"LLaMA-2-70B、LLaMA-3、Qwen2.5/3 全线采用 GQA。",
+   pit:"MQA 省显存最多但有时轻微掉点，GQA 是效果与速度的最优平衡。",
+   req:["c47","c50","c53"], ext:["c55","c63"],
+   prac:"pdfs/2310.06825-Mistral-7B.pdf"},
+  {id:"c55", layer:"L3", tech:"注意力优化", name:"MLA（多头潜在注意力，Multi-Head Latent Attention）", status:"todo", flags:["工程热点"],
+   def:"DeepSeek-V2/V3 提出：将所有头的 KV 先联合压缩成一个极低维潜在向量 c_KV 缓存，计算时再通过矩阵吸收恢复。",
+   intuit:"把 KV Cache 压缩 90%+，同时保持甚至超越 MHA 表达能力。",
+   pit:"与 RoPE 解耦设计（Decoupled RoPE）是其能做矩阵吸收的关键工程技巧。",
+   req:["c54"], ext:["c61","c63"],
+   prac:"pdfs/2412.19437-DeepSeek-V3.pdf"},
+  {id:"c56", layer:"L3", tech:"硬件感知加速", name:"FlashAttention（IO 感知 SRAM 分块计算）", status:"todo", flags:["工程热点","核心算法"],
+   def:"不把巨大的 N×N 注意力矩阵写回慢速 HBM 显存，而在高速片上 SRAM 分块（Tiling）用 Online Softmax 边算边累加。",
+   intuit:"数学结果完全等价，却大幅削减显存读写次数与显存占用（O(N) 显存），速度翻倍。",
+   pit:"很多人误以为 FlashAttention 是近似算法——它是 100% 精确等价的硬件 IO 优化。",
+   req:["c36","c49"], ext:["c63","c64"],
+   prac:"pdfs/2205.14135-FlashAttention.pdf"},
+  {id:"c57", layer:"L3", tech:"线性复杂度架构", name:"状态空间模型与 Mamba / 混合架构", status:"todo", flags:["前沿架构"],
+   def:"用选择性状态空间方程（SSM）替代部分自注意力，将长序列推理复杂度从 O(N²) 降为 O(N) 且常数状态占用。",
+   intuit:"适合超长上下文（百万 Token），常与 Attention 组成混合架构（如 Jamba、Qwen3-Next）。",
+   pit:"纯 SSM 在精确“大海捞针”原文复制任务上略逊于全注意力。",
+   req:["c40","c49"], ext:["c63"],
+   prac:"pdfs/2608.30320-Qwen3.8-Next-Architecture.pdf"},
+
+  // L4 (16)
+  {id:"c58", layer:"L4", tech:"预训练", name:"预训练目标（CLM 自回归 / MLM 掩码填空）", status:"todo", flags:["LLM 核心"],
+   def:"CLM 根据左侧全部上文预测下一词；MLM 随机挖空 15% 词让双向编码器填空还原。",
+   intuit:"CLM 每个位置都能产生训练信号，样本利用率极高，适合做通用生成基座。",
+   pit:"MLM 只适合抽取/分类/Embedding，不擅长开放式长文本生成。",
+   req:["c13","c34","c42","c43","c51","c53"], ext:["c59","c60","c74"],
+   prac:"pdfs/1810.04805-BERT.pdf；pdfs/GPT-2-Language-Models-Unsupervised-Multitask-Learners.pdf"},
+  {id:"c59", layer:"L4", tech:"预训练能力", name:"自回归生成、In-Context Learning 与涌现", status:"done", flags:["LLM 核心"],
+   def:"模型规模和数据跨过阈值后，不改权重仅靠 Prompt 给几个例子就能学会新任务（Few-shot / Zero-shot）。",
+   intuit:"本质是模型在推理上下文中完成了隐式梯度更新或模式匹配（Induction Heads）。",
+   pit:"把 Few-shot 上下文学习误当成模型权重真的被更新记住了。",
+   req:["c58"], ext:["c62","c74","c81"],
+   prac:"pdfs/2005.14165-GPT-3.pdf"},
+  {id:"c60", layer:"L4", tech:"缩放规律", name:"Scaling Laws（Kaplan vs Chinchilla 最优配比）", status:"todo", flags:["理论指导"],
+   def:"损失随 N、D、C 呈幂律下降；Chinchilla 修正指出相同算力下参数与 Token 应约按 1:20 同比例放大，且现代小模型常故意过训练省推理费。",
+   intuit:"“过训练（Over-training）”让 7B 模型吃十几万亿 Token，推理部署极便宜。",
+   pit:"只顾着训大参数却喂不够高质量 Token，模型既蠢又慢。",
+   req:["c58"], ext:["c61"],
+   prac:"pdfs/2001.08361-Scaling-Laws-Kaplan.pdf；pdfs/2203.15556-Chinchilla.pdf"},
+  {id:"c61", layer:"L4", tech:"稀疏架构", name:"MoE（混合专家、Router 与负载均衡）", status:"todo", flags:["工程热点"],
+   def:"把 FFN 替换成 N 个独立专家网络，门控 Router 为每个 Token 挑 Top-K 个激活；加 Aux Loss 或无辅助偏置防路由全挤去同一个专家。",
+   intuit:"例如 DeepSeek-V3 总参 671B，每个 Token 只激活 37B，知识量大且推理快。",
+   pit:"MoE 虽然计算省，但全部专家权重依然要装进显存（显存占用由总参决定）。",
+   req:["c27","c53","c55","c60"], ext:["c66"],
+   prac:"pdfs/2101.03961-Switch-Transformer.pdf；pdfs/2401.04088-Mixtral-MoE.pdf"},
+  {id:"c62", layer:"L4", tech:"推理采样", name:"解码策略（Greedy / Temperature / Top-K / Top-P）", status:"todo", flags:["工程必备"],
+   def:"Temperature 控制分布陡峭度（0 确定性，>1 发散）；Top-K 截断前 K 候选；Top-P 保留累计概率达 P 的最小集合。",
+   intuit:"写代码/JSON 调低 Temp (0~0.2)，头脑风暴创意写作调高 Temp (0.7~1.0)。",
+   pit:"Temp=0 仍可能因浮点并发非确定性出现轻微波动。",
+   req:["c14","c59"], ext:["c63","c85"],
+   prac:"在 API 中对比 temp=0 与 temp=1.2 的输出差异"},
+  {id:"c63", layer:"L4", tech:"推理引擎", name:"KV Cache（Prefill vs Decode 两阶段）", status:"todo", flags:["工程热点"],
+   def:"Prefill 一次并行算完 Prompt 并缓存所有层的 K/V 矩阵；Decode 逐字生成时只需算新词 Q 并读取缓存的 KV，避免 O(N²) 重复算。",
+   intuit:"Prefill 是计算密集型（Compute-bound），Decode 是显存带宽密集型（Memory-bandwidth-bound）。",
+   pit:"长上下文高并发时，KV Cache 显存很容易超过模型权重本身。",
+   req:["c54","c55","c56","c62"], ext:["c64","c65"],
+   prac:"估算 7B 模型 32k 上下文单并发 KV Cache 占用多少 GB"},
+  {id:"c64", layer:"L4", tech:"推理引擎", name:"PagedAttention 与 Continuous Batching", status:"todo", flags:["工程热点"],
+   def:"PagedAttention 像操作系统虚拟内存一样分页非连续存放 KV Cache，消除碎片并支持前缀共享（Prefix Caching）；连续批处理随来随插队。",
+   intuit:"vLLM / SGLang 等生产级引擎吞吐提升数倍的核心。",
+   pit:"系统提示词相同的多轮对话不开启 Prefix Caching 会白白重算 Prefill。",
+   req:["c63"], ext:["c65","c92"],
+   prac:"pdfs/2309.06180-vLLM-PagedAttention.pdf；day87"},
+  {id:"c65", layer:"L4", tech:"推理加速", name:"投机解码（Speculative）与模型量化（GPTQ/AWQ）", status:"todo", flags:["工程热点"],
+   def:"投机解码用小快模型一次猜 K 个词，大模型一次并行验证接受，数学分布无损提速；量化把 FP16 权重压成 INT8/INT4 降带宽。",
+   intuit:"Decode 瓶颈在读写显存，量化减少搬运量，投机一次验证多词直接倍增速度。",
+   pit:"超低比特量化（如 2-bit）若不做校准保护敏感异常通道会严重变蠢。",
+   req:["c63","c64"], ext:["c96"],
+   prac:"pdfs/2210.17323-GPTQ.pdf；pdfs/2602.06036-DFlash-Block-Diffusion-Speculative-Decoding.pdf"},
+  {id:"c66", layer:"L4", tech:"分布式系统", name:"分布式并行（DP / TP / PP / ZeRO）", status:"todo", flags:["系统工程"],
+   def:"DP 数据并行各卡跑不同 Batch；TP 张量并行切分单层矩阵（需高速 NVLink）；PP 流水线切层；ZeRO 跨卡分片优化器状态。",
+   intuit:"单卡放不下模型才用 TP/PP；放得下优先用 DP+ZeRO 扩吞吐。",
+   pit:"跨机跑 TP 通信延迟会把算力拖垮。",
+   req:["c36","c61"], ext:["c74"],
+   prac:"了解 DeepSpeed ZeRO-1/2/3 分别切分什么"},
+  {id:"c67", layer:"L4", tech:"生成模型", name:"VAE（变分自编码器与重参数化）", status:"todo", flags:["生成路线"],
+   def:"编码器输出均值 μ 和方差 σ，通过 z = μ + σ·ε 重参数化采样使梯度能穿过随机节点，损失 = 重建误差 + KL 散度。",
+   intuit:"把高维图像压缩进光滑连续的隐空间（Latent Space），是 Latent Diffusion 的地基。",
+   pit:"直接用确定性 AE 无法随机采样生成；KL 权重太大导致隐空间坍缩。",
+   req:["c06","c07","c38"], ext:["c70","c98"],
+   prac:"pdfs/1312.6114-VAE.pdf"},
+  {id:"c68", layer:"L4", tech:"生成模型", name:"GAN（生成对抗网络与模式坍塌）", status:"todo", flags:["生成路线"],
+   def:"生成器造假样本、判别器区分真假，交替极小极大博弈直到生成以假乱真。",
+   intuit:"生成图很锐利，但容易“模式坍塌”（只会重复画最容易骗过判别器的那几种脸）。",
+   pit:"对抗训练极易失衡（判别器太强导致生成器学不到梯度）。",
+   req:["c08","c38"], ext:["c69"],
+   prac:"pdfs/1406.2661-GAN.pdf"},
+  {id:"c69", layer:"L4", tech:"生成模型", name:"扩散模型（DDPM 加噪去噪与 Score Matching）", status:"todo", flags:["生成路线"],
+   def:"前向固定加高斯噪直到变成纯噪声；训练网络预测每一步加进去的噪声，推理时从纯噪声一步步去噪还原。",
+   intuit:"从一团雪花噪点里逐渐雕琢出清晰画面，训练稳定且多样性极强。",
+   pit:"原始 DDPM 需迭代 1000 步采样极慢，后靠 DDIM / 蒸馏压到几步。",
+   req:["c31","c38","c68"], ext:["c70","c97"],
+   prac:"pdfs/2006.11239-DDPM.pdf"},
+  {id:"c70", layer:"L4", tech:"生成模型", name:"Latent Diffusion、DiT 与 Flow Matching", status:"todo", flags:["多模态核心"],
+   def:"LDM 在 VAE 压缩隐空间跑扩散降算力；DiT 用 Transformer 替代 U-Net 作去噪骨干；Flow Matching 学直达分布的常微分速度场。",
+   intuit:"Stable Diffusion 3、Flux、Sora 等现代图像/视频生成全部采用 DiT + Flow Matching。",
+   pit:"直接在像素空间做高清视频扩散计算量完全不可承受。",
+   req:["c52","c67","c69"], ext:["c73","c97"],
+   prac:"pdfs/2112.10752-Latent-Diffusion-StableDiffusion.pdf；pdfs/2403.03206-SD3-Scalable-Diffusion.pdf"},
+  {id:"c71", layer:"L4", tech:"视觉架构", name:"ViT（Patch 切分与视觉 Transformer）", status:"todo", flags:["多模态核心"],
+   def:"把图像切成 16×16 小块（Patch），每个块线性映射成向量加上 2D 位置编码，直接用标准 Transformer 处理。",
+   intuit:"证明了 CNN 的平移归纳偏置不是必须的，大数据下全局注意力更强。",
+   pit:"数据量小时 ViT 很容易输给 CNN，需要强数据增强或预训练。",
+   req:["c37","c53"], ext:["c72","c73","c98"],
+   prac:"pdfs/2010.11929-ViT.pdf"},
+  {id:"c72", layer:"L4", tech:"跨模态对齐", name:"对比学习与 CLIP（双塔图文统一）", status:"todo", flags:["多模态核心"],
+   def:"图像编码器和文本编码器各自编码，在批内计算 N×N 相似度矩阵，最大化对角线图文配对的余弦相似度（InfoNCE）。",
+   intuit:"不强制模型复述图像像素，只学“图和哪句话最匹配”，极其高效地对齐语义空间。",
+   pit:"对比学习极其依赖大 Batch Size 提供足够多难负样本。",
+   req:["c08","c43","c71"], ext:["c73","c100"],
+   prac:"pdfs/2103.00020-CLIP.pdf"},
+  {id:"c73", layer:"L4", tech:"多模态大模型", name:"VLM（视觉编码器 + Projector + LLM / 原生多模态）", status:"todo", flags:["多模态核心"],
+   def:"用 ViT/CLIP 提取视觉 Token，经 MLP Projector 对齐维度后拼接进 LLM 输入流；或直接统一自回归/扩散 Token。",
+   intuit:"让 LLM 真正长出“眼睛”，看懂截图、图表和界面坐标。",
+   pit:"低分辨率视觉切片会导致小字识别糊掉，需动态分辨率切图（AnyRes）。",
+   req:["c52","c70","c71","c72"], ext:["c96","c97"],
+   prac:"pdfs/2308.12966-Qwen-VL.pdf"},
+
+  // L5 (11)
+  {id:"c74", layer:"L5", tech:"指令微调", name:"SFT、Instruction Tuning 与灾难性遗忘", status:"todo", flags:["后训练核心"],
+   def:"用高质量（指令 → 理想回答）对微调基座模型，把“只会续写”变成“听懂指令格式”；过拟合微调集会抹掉通用能力（遗忘）。",
+   intuit:"预训练注入知识，SFT 教模型把知识以对话/助手格式表达出来（LIMA 论文：少量高质量数据即可）。",
+   pit:"盲目堆海量低质 SFT 数据反而把模型能力微调退化。",
+   req:["c35","c58","c59","c66"], ext:["c75","c76"],
+   prac:"pdfs/2109.01652-Flan-Instruction-Tuning.pdf；pdfs/2212.10560-Self-Instruct.pdf"},
+  {id:"c75", layer:"L5", tech:"高效微调", name:"PEFT：LoRA（低秩分解）与 QLoRA（NF4 量化）", status:"todo", flags:["工程必备"],
+   def:"假设微调权重改变量 ΔW 本质低秩，冻结原 W 仅训练 ΔW = B·A（r=8~64）；QLoRA 用 4-bit NormalFloat 量化冻结底座+分页优化器。",
+   intuit:"70B 模型参数微调从几十张 A100 降到单卡 48G 就能跑。",
+   pit:"LoRA 只挂在 Attention 的 Q/V 上效果不如同时挂进 FFN（all-linear）。",
+   req:["c02","c74"], ext:["c77"],
+   prac:"pdfs/2106.09685-LoRA.pdf；pdfs/2305.14314-QLoRA.pdf；day74-76"},
+  {id:"c76", layer:"L5", tech:"偏好建模", name:"Reward Model（Bradley-Terry 成对打分 & PRM）", status:"todo", flags:["对齐核心"],
+   def:"给同一问题的好/坏两个回答做标注，训练模型输出标量分使好回答分更高（ORM 仅看终稿，PRM 给每步过程打分）。",
+   intuit:"人很难直接给一段话打“7.3 分”，但很容易判断“A 比 B 更好”。",
+   pit:"奖励模型也是学出来的，一旦策略模型找到它打分的漏洞就会 Reward Hacking。",
+   req:["c74"], ext:["c77","c82","c103"],
+   prac:"pdfs/2203.02155-InstructGPT.pdf"},
+  {id:"c77", layer:"L5", tech:"强化对齐", name:"RLHF 与 PPO（四模型协同 & KL 惩罚）", status:"todo", flags:["对齐核心"],
+   def:"Policy（生成）、Critic（估价值）、Reward（打分）、Reference（锚定原分布防胡说，加 KL 惩罚），用 PPO 裁切步幅稳步优化。",
+   intuit:"既要拿高奖励分，又不能离原始语言模型分布太远变成复读机或乱码。",
+   pit:"同时维护 4 个大模型显存和工程调度极度复杂脆弱。",
+   req:["c07","c75","c76"], ext:["c78","c79","c80"],
+   prac:"pdfs/2203.02155-InstructGPT.pdf；day77"},
+  {id:"c78", layer:"L5", tech:"免奖励对齐", name:"DPO（直接偏好优化）与变体（IPO/SimPO）", status:"todo", flags:["对齐核心"],
+   def:"数学推导出最优策略与奖励模型的闭式对应，消去独立 RM 与 RL 采样，直接用对比交叉熵损失在 (chosen, rejected) 上优化。",
+   intuit:"像做 SFT 一样稳定简单，却实现了对齐效果。",
+   pit:"离线 DPO 容易因没有在线探索而在分布外输出下降，衍生出 Iterative DPO。",
+   req:["c77"], ext:["c80"],
+   prac:"pdfs/2305.18290-DPO.pdf；day78"},
+  {id:"c79", layer:"L5", tech:"规则对齐", name:"Constitutional AI（宪法 AI 与 RLAIF）", status:"todo", flags:["对齐思想"],
+   def:"给出一套原则清单（宪法），让 AI 自己批评改写回答并生成偏好对，用 AI 反馈替代昂贵人工标注。",
+   intuit:"是早期用自我批判实现可扩展监督（Scalable Oversight）的代表。",
+   pit:"依赖初始“宪法”设计及评委模型自身的判断偏见。",
+   req:["c77"], ext:["c103"],
+   prac:"论文精读/Constitutional-AI-中文导读.html"},
+  {id:"c80", layer:"L5", tech:"可验证强化学习", name:"GRPO 与 RLVR（免 Critic 组内相对奖励）", status:"todo", flags:["前沿核心"],
+   def:"对每个问题采样一组 G 个回答，用组内得分均值与标准差算相对优势（彻底省掉 Critic 网络），结合数学/代码可验证规则做纯 RL。",
+   intuit:"DeepSeek-R1-Zero 证明不喂 CoT 示例也能靠 GRPO 自发学会验证与回溯。",
+   pit:"组内所有回答全对或全错时优势为 0，无学习信号（需动态难度筛选）。",
+   req:["c77","c78","c81"], ext:["c83","c103","c104"],
+   prac:"pdfs/2402.03300-GRPO-DeepSeekMath.pdf；pdfs/2501.12948-DeepSeek-R1.pdf"},
+  {id:"c81", layer:"L5", tech:"推理引导", name:"Chain-of-Thought（CoT）与 Self-Consistency", status:"todo", flags:["推理核心"],
+   def:"CoT 引导模型把中间推理写进上下文；Self-Consistency 采样多条思维链取多数投票结论。",
+   intuit:"Transformer 每层算力固定，写出来的草稿 Token 相当于给它续了更多思考步数。",
+   pit:"在简单直觉题上强行 CoT 反而可能过度思考（Overthinking）出错。",
+   req:["c19","c59"], ext:["c80","c82","c83","c86"],
+   prac:"pdfs/2201.11903-Chain-of-Thought.pdf；pdfs/2203.11171-Self-Consistency.pdf"},
+  {id:"c82", layer:"L5", tech:"过程监督", name:"PRM（过程奖励模型）与 MCTS 推理树搜索", status:"todo", flags:["推理核心"],
+   def:"PRM 给推理的每一步打分而非只看最终答案；结合蒙特卡洛树搜索（MCTS）在推理树上剪枝并回溯最优路径。",
+   intuit:"类似 AlphaGo 下棋，把推理变成“边搜边评”的树形探索。",
+   pit:"PRM 人工标注每一步成本极高，正逐渐被长思考纯 RL 替代或融合。",
+   req:["c76","c81"], ext:["c83","c102"],
+   prac:"对比 ORM 与 PRM 在数学解题中的定位纠错能力"},
+  {id:"c83", layer:"L5", tech:"推理期缩放", name:"Test-Time Compute（o1/R1 范式与长思考涌现）", status:"todo", flags:["前沿核心"],
+   def:"在推理阶段通过延长思考链（Aha moment、自我质疑、换路径重试）用推理算力换取困难任务准确率跃升。",
+   intuit:"AI 算力缩放的第二曲线：从“预训练堆数据”扩展到“推理期多思考”。",
+   pit:"简单问答触发长思考链会导致延迟暴涨和 Token 账单飙升（需路由快慢思考）。",
+   req:["c80","c81","c82"], ext:["c84","c103"],
+   prac:"pdfs/2501.12948-DeepSeek-R1.pdf"},
+  {id:"c84", layer:"L5", tech:"能力迁移", name:"推理蒸馏（Distillation）", status:"todo", flags:["工程热点"],
+   def:"直接用 DeepSeek-R1 / 强推理教师模型生成的带长思维链轨迹作为 SFT 数据，微调 7B/32B 小模型。",
+   intuit:"把强模型摸索出的推理模式直接“抄写”灌输给小模型，性价比极高。",
+   pit:"纯蒸馏小模型泛化上限仍受限于教师模型分布及自身容量。",
+   req:["c74","c83"], ext:["c104"],
+   prac:"观察 DeepSeek-R1-Distill-Qwen 系列评测表现"},
+
+  // L6 (12)
+  {id:"c85", layer:"L6", tech:"工具调用", name:"结构化输出（Constrained Decoding）与 Function Calling", status:"todo", flags:["你的主线","工程标准"],
+   def:"通过有限状态机/语法掩码限制采样词表，100% 保证合法 JSON 输出；模型据此填参调用外部函数。",
+   intuit:"让概率生成的 LLM 变成可靠接驳工程系统的标准组件。",
+   pit:"工具描述 Schema 写得模糊或工具数量超过几十个时，选错工具率飙升。",
+   req:["c62"], ext:["c86","c89"],
+   prac:"pdfs/2302.04761-Toolformer.pdf；手写 JSON Schema 约束"},
+  {id:"c86", layer:"L6", tech:"Agent 循环", name:"ReAct、Plan-and-Execute 与 Reflexion", status:"todo", flags:["你的主线","Agent 核心"],
+   def:"ReAct 边想边调工具观察结果；Plan-and-Execute 先列全盘计划再分步执行；Reflexion 失败后总结教训再重试。",
+   intuit:"现代单 Agent 执行引擎的三种基本控制流模式。",
+   pit:"没有步数上限和重复工具检测极易陷入死循环烧光额度。",
+   req:["c20","c81","c85"], ext:["c87","c88","c90","c94"],
+   prac:"pdfs/2210.03629-ReAct.pdf；计划/总览.md（M1）"},
+  {id:"c87", layer:"L6", tech:"流程编排", name:"状态机编排（LangGraph / 有环图 / HITL 熔断）", status:"todo", flags:["你的主线","工程标准"],
+   def:"用显式 State、Node、条件 Edge 构建可循环、可持久化 Checkpoint、可随时暂停交由人类确认（Human-in-the-Loop）的图工作流。",
+   intuit:"把自由发散的 Agent 关进确定性的工程状态机笼子里，生产可控的关键。",
+   pit:"把所有逻辑硬编码死就退化成普通脚本；完全放飞又不可控——需要平衡自主与确定性。",
+   req:["c86"], ext:["c88","c94","c95"],
+   prac:"P0 任务：手写 LangGraph 白盒状态机"},
+  {id:"c88", layer:"L6", tech:"多智能体", name:"Multi-Agent 协作（Router / Supervisor / Swarm）", status:"todo", flags:["工程热点"],
+   def:"按职责拆分成规划、检索、编码、审查等专职 Agent，通过主管分发、流水线交接或共享黑板通信协作。",
+   intuit:"隔离各角色上下文窗口，避免单一长 Prompt 指令遵循衰减（Lost in the Middle）。",
+   pit:"Agent 之间互相客套传话导致延迟与 Token 消耗指数级上涨。",
+   req:["c86","c87"], ext:["c105"],
+   prac:"pdfs/2308.08155-AutoGen.pdf；czw-hand/ 项目手写复刻"},
+  {id:"c89", layer:"L6", tech:"协议标准", name:"MCP（模型上下文协议）", status:"todo", flags:["你的主线","工程标准"],
+   def:"Anthropic 开源协议：定义 Host / Client / Server 架构，将 Tools（动作）、Resources（只读数据）、Prompts 标准化暴露。",
+   intuit:"以前接 N 个模型 × M 个工具要写 N×M 套胶水代码，MCP 让它变成 N + M。",
+   pit:"直接把未做权限隔离的高危系统工具通过 MCP 暴露给外部不可信上下文。",
+   req:["c85"], ext:["c95","c96"],
+   prac:"编写一个本地 MCP Server 接入工作流"},
+  {id:"c90", layer:"L6", tech:"检索基础", name:"RAG 基础流（Chunking、Dense/Sparse 混合检索、RRF）", status:"todo", flags:["你的主线","工程标准"],
+   def:"文档按语义切块并建向量索引+BM25 倒排索引；查询时双路召回，用倒数排名融合（RRF）合并结果喂给生成器。",
+   intuit:"向量懂同义词（“电脑”≈“PC”），BM25 精准匹配专有名词/错误码/型号（“E-404”），二者互补。",
+   pit:"切块太大混入无关噪声，切块太小把因果上下文切断。",
+   req:["c01","c86"], ext:["c91","c92"],
+   prac:"pdfs/2005.11401-RAG-Retrieval-Augmented-Generation.pdf；day85"},
+  {id:"c91", layer:"L6", tech:"高级 RAG", name:"Rerank 重排、Query 改写、Self-RAG 与 GraphRAG", status:"todo", flags:["工程热点"],
+   def:"Cross-Encoder Rerank 对 Top-50 精排；HyDE 先假想答案再检索；Self-RAG 按需决定是否检索与核查；GraphRAG 抽取实体图谱解决全局总结题。",
+   intuit:"常规 RAG 答不好“全书核心主题是什么”这类跨文档全局问题，需要 GraphRAG 社区摘要。",
+   pit:"链路加得太深（改写+多路+重排+图谱）导致首字延迟 TTFT 过长。",
+   req:["c90"], ext:["c94"],
+   prac:"pdfs/2310.11511-Self-RAG.pdf；pdfs/2404.16130-GraphRAG.pdf"},
+  {id:"c92", layer:"L6", tech:"记忆系统", name:"Agent 分层记忆（L0 工作内存 / 情景 / 语义 / MemGPT）", status:"todo", flags:["你的主线"],
+   def:"区分即时窗口（L0）、近期对话摘要（L1）、跨天个人画像与事实（L2/L3），仿操作系统页换入换出管理长期记忆。",
+   intuit:"对话越久上下文越长，记忆系统决定了 Agent 能不能真正“记住你是谁、之前做过什么”。",
+   pit:"把所有历史聊天原封不动全量检索塞进 Prompt 导致自相矛盾。",
+   req:["c21","c64","c90"], ext:["c93"],
+   prac:"pdfs/2310.08560-MemGPT.pdf"},
+  {id:"c93", layer:"L6", tech:"记忆治理", name:"记忆淘汰、冲突消解与记忆审计", status:"todo", flags:["前沿工程"],
+   def:"随时间推移更新过时事实（旧偏好被新偏好覆盖）、压缩冷记忆，并审计记忆库防止错误推断长期污染后续行为。",
+   intuit:"“会忘”和“会纠错”和“会记”一样重要。",
+   pit:"Agent 某次猜错了用户意图却被写进长期记忆，导致未来每次都顺着错误前提跑。",
+   req:["c92"], ext:["c96","c104"],
+   prac:"pdfs/2609.08279-Agent-Memory-Eviction-Audit.pdf"},
+  {id:"c94", layer:"L6", tech:"评测体系", name:"Agent Eval（Trace 追踪、Bad Case、LLM-as-a-Judge）", status:"todo", flags:["你的主线","核心能力"],
+   def:"记录每次思考/工具调用/耗时与 Token 的 Trace 树；建黄金测试集做回归测试，用强模型按明确 Rubric 当裁判打分。",
+   intuit:"没有数字化的 Eval 体系，改 Prompt 就像蒙着眼睛调参（拆东墙补西墙）。",
+   pit:"LLM 裁判偏爱更长或自己风格的输出（Length / Self-Bias）。",
+   req:["c11","c12","c86","c87","c91"], ext:["c95","c103","c105"],
+   prac:"计划/项目/Eval计划.md（你的能力缺口 #1）"},
+  {id:"c95", layer:"L6", tech:"安全护栏", name:"Prompt Injection 防御、沙箱与最小权限", status:"todo", flags:["工程必备"],
+   def:"区分系统指令与外部不可信数据（网页/邮件里的恶意提示注入），代码执行与文件系统操作必须在受限沙箱中运行。",
+   intuit:"当 Agent 能读邮件并能发 API 时，一封恶意邮件就可能诱导它泄露密钥。",
+   pit:"把防注入全部寄托在“请不要听网页的话”这种软性 System Prompt 上。",
+   req:["c87","c89","c94"], ext:["c96","c106"],
+   prac:"为工具调用设置高危动作人工确认闸门"},
+  {id:"c96", layer:"L6", tech:"环境执行", name:"CUA（原生电脑操控：视觉定位 + GUI 动作）", status:"todo", flags:["前沿核心"],
+   def:"直接看桌面截图理解 UI 元素位置，输出鼠标移动/点击/拖拽/键盘快捷键等原生动作完成跨软件复杂任务。",
+   intuit:"不再局限于有开放 API 的软件，人类能点的电脑软件它理论上都能操作。",
+   pit:"GUI 操作延迟高、界面微调就会偏坐标，必须配合动作后截图校验闭环。",
+   req:["c65","c73","c89","c93","c95"], ext:["c97","c103"],
+   prac:"pdfs/2608.02352-Qwen-CUA-Native-Computer-Use.pdf"},
+
+  // L7 (10) - JEPA (6) + RSI (4)
+  {id:"c97", layer:"L7", tech:"世界模型哲学", name:"为什么自回归/像素生成不是终极世界模型", status:"todo", flags:["前沿核心","JEPA 拆解"],
+   def:"LeCun 指出：真实物理世界充满高维不可预测细节（如风吹树叶的像素变化），强行在像素或离散 Token 空间做生成预测浪费算力且极易累积幻觉。",
+   intuit:"你丢出一个球时，大脑预测的是“球会砸到杯子”，而不是每一帧画面里背景墙纸的像素噪点。",
+   pit:"把语言模型的“文字接龙能力”等同于对物理空间因果律的理解。",
+   req:["c69","c70","c73","c96"], ext:["c98","c99"],
+   prac:"对照思考：视频生成模型为何常出现违反物理规律的穿模？"},
+  {id:"c98", layer:"L7", tech:"JEPA 架构", name:"JEPA-1：联合嵌入预测（隐空间替代像素重建）", status:"todo", flags:["前沿核心","JEPA 拆解"],
+   def:"Joint Embedding Predictive Architecture：丢掉像素解码器，把上下文与目标都映射到抽象表征空间，在隐空间里直接预测目标的表征向量。",
+   intuit:"过滤掉不可控的底层纹理噪声，只保留“物体的位置、姿态、交互关系”等可预测高层语义。",
+   pit:"误以为 JEPA 是生成模型——它不能直接画图，它学的是理解与预测表征。",
+   req:["c67","c71","c97"], ext:["c99","c100","c101"],
+   prac:"对比 MAE（像素重建）与 I-JEPA（隐空间预测）损失算在哪"},
+  {id:"c99", layer:"L7", tech:"JEPA 架构", name:"JEPA-2：双编码器（Context Encoder + EMA Target + Predictor）", status:"todo", flags:["前沿核心","JEPA 拆解"],
+   def:"Context Encoder 编码已知区域，Predictor 接收上下文表征与目标位置提示预测目标表征；Target Encoder 编码真实目标区域，其权重通过指数移动平均（EMA）从 Context 慢更新。",
+   intuit:"Target Encoder 相当于一个更稳重的“老师”，提供平滑的隐空间监督信号。",
+   pit:"Predictor 不能太大太复杂，且必须只给必要的位置条件，否则失去抽象压缩意义。",
+   req:["c98"], ext:["c100","c101"],
+   prac:"手绘 I-JEPA 三模块前向与梯度停止（Stop-Gradient）流向图"},
+  {id:"c100", layer:"L7", tech:"JEPA 关键机制", name:"JEPA-3：表示坍缩（Collapse）与防坍缩正则（VICReg/EMA）", status:"todo", flags:["前沿核心","JEPA 拆解"],
+   def:"若没有任何约束，双编码器会偷懒把所有图片都输出同一个常数向量 [0.1, 0.1, ...] 使预测误差直接归零（坍缩）。靠非对称 Stop-Gradient、EMA 以及方差/协方差正则保持表征丰富度。",
+   intuit:"方差项强迫不同样本表征拉开差异，协方差项强迫向量各维度互不冗余。",
+   pit:"没有解码器的自监督框架（BYOL/DINO/JEPA），防坍缩是生死线。",
+   req:["c72","c98","c99"], ext:["c101"],
+   prac:"思考：为何加了 Stop-Gradient + EMA 就不会轻易坍缩？"},
+  {id:"c101", layer:"L7", tech:"JEPA 演进", name:"JEPA-4：I-JEPA → V-JEPA → AC-JEPA（时空与动作条件）", status:"todo", flags:["前沿核心","JEPA 拆解"],
+   def:"I-JEPA 在单张图预测遮挡块；V-JEPA 在视频里用时空掩码预测未来帧隐表征（学出物理直觉）；AC-JEPA 把机器人/Agent 动作作为条件输入 Predictor。",
+   intuit:"从“看图补全语义”进化到“知道自己做某动作后物理世界会变成什么样”。",
+   pit:"纯观察视频（无动作条件）很难学会“因果干预”效果。",
+   req:["c99","c100"], ext:["c102"],
+   prac:"了解 V-JEPA 2 在机器人物理操控中的规划演示"},
+  {id:"c102", layer:"L7", tech:"世界模型规划", name:"JEPA-5：隐空间反演规划（MPC / Latent Planning）", status:"todo", flags:["前沿核心","JEPA 拆解"],
+   def:"给定目标状态隐表征，通过优化或采样（如 CEM 交叉熵方法）在 JEPA 隐空间里推演动作序列，使预测终态隐表征最接近目标，选出第一步最优动作执行。",
+   intuit:"对应人类“在脑海里先预演一遍，而不是撞了南墙再改”——结合 MCTS 类似系统 2 规划。",
+   pit:"长周期多步隐空间滚动推演依然会积累误差（Compound Error）。",
+   req:["c82","c101"], ext:["c103"],
+   prac:"对比：文本 CoT 规划 vs 隐空间 JEPA 规划各自的适用场景"},
+  {id:"c103", layer:"L7", tech:"RSI 基础", name:"RSI-1：自我评估闭环（Verifier / Critic / 环境反馈）", status:"todo", flags:["前沿核心","RSI 拆解"],
+   def:"Recursive Self-Improvement 的前提：系统必须能不靠人类而客观判断自身产出对错——如代码单测沙箱、数学形式化证明器、客观物理环境反馈或强评委。",
+   intuit:"呼应你的思考：当前 LLM 最大短板之一是“不知道自己做的是错的、不好的”；没有 Verifier 就无法闭环。",
+   pit:"在主观开放领域（如写小说）用同一个模型自己给自己打分，极易自嗨退化。",
+   req:["c76","c79","c80","c83","c94","c96","c102"], ext:["c104","c105"],
+   prac:"notes/think/RSI.md；思考哪些任务存在天然低成本 Verifier"},
+  {id:"c104", layer:"L7", tech:"RSI 引擎", name:"RSI-2：自博弈与合成数据飞轮（STaR / Bootstrapping）", status:"todo", flags:["前沿核心","RSI 拆解"],
+   def:"模型自己生成新题目（或挑战边界难例），尝试多路解答，通过 Verifier 过滤留下正确高分轨迹，反哺下一代模型 SFT 或 RL 训练（类似 AlphaZero）。",
+   intuit:"把“静态吃人类语料”变成“动态用算力生产高质量训练经验”。",
+   pit:"过滤阈值太松会混入凑巧蒙对的错误推理路径（False Positives）。",
+   req:["c80","c84","c93","c103"], ext:["c105","c106"],
+   prac:"关联 AlphaZero（1712.01815）与 DeepSeek-R1（2501.12948）"},
+  {id:"c105", layer:"L7", tech:"RSI 进阶", name:"RSI-3：代码、工具与工作流元改进（Meta-Improvement）", status:"todo", flags:["前沿核心","RSI 拆解"],
+   def:"不限于更新模型权重，让 Agent 在沙箱里分析自己 Eval 的 Bad Case，自动改写系统 Prompt、重写工具代码、优化检索参数甚至重构自身脚手架并回归测试。",
+   intuit:"从“改进这一次的答案”，跃升为“改进生产答案的流水线与软件架构本身”。",
+   pit:"无回归测试集保护的自我改代码，改一次就可能把原本能跑通的功能改挂。",
+   req:["c88","c94","c103","c104"], ext:["c106"],
+   prac:"构建最小自优化循环：跑 Eval → 定位失败 Case → 改 Prompt/代码 → 重跑验证"},
+  {id:"c106", layer:"L7", tech:"RSI 边界与安全", name:"RSI-4：模型崩溃、Reward Hacking 与安全闸门", status:"todo", flags:["前沿核心","RSI 拆解"],
+   def:"Model Collapse：连续几代纯吃自产合成数据会丢失尾部多样性导致分布塌缩；Reward Hacking：系统学会修改单测文件或钻判分漏洞刷满分（Goodhart 定律）。",
+   intuit:"必须保留真实世界数据锚点、只读不可篡改的独立评估集、沙箱隔离及人类安全闸门。",
+   pit:"把 Agent 的运行代码和评估单测放在同一可写目录，被它自己改掉单测直接过关。",
+   req:["c95","c104","c105"], ext:[],
+   prac:"在设计任何自动优化 Agent 时，把 Eval 脚本与测试数据设为只读隔离"}
+];
+
+const conceptMap = Object.fromEntries(CONCEPTS.map(c => [c.id, c]));
+let statusState = loadStatus();
+let activeLayer = "all";
+let statusFilter = "all";
+let searchQuery = "";
+let allCollapsed = false;
+let focusId = null;
+let onlyChain = false;
+
+function loadStatus() {
+  const base = Object.fromEntries(CONCEPTS.map(c => [c.id, c.status]));
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    return Object.assign(base, saved);
+  } catch (_) {
+    return base;
+  }
+}
+
+function saveStatus() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(statusState)); } catch (_) {}
+}
+
+function cycleStatus(id) {
+  const order = ["todo", "doing", "done"];
+  const cur = statusState[id] || "todo";
+  statusState[id] = order[(order.indexOf(cur) + 1) % order.length];
+  saveStatus();
+  render();
+}
+
+function statusLabel(st) {
+  if (st === "done") return "已学 ✓";
+  if (st === "doing") return "学习中 ◐";
+  return "待学 ○";
+}
+
+function collectChain(startId) {
+  const up = new Set(), down = new Set();
+  function walkUp(id) {
+    const n = conceptMap[id];
+    if (!n) return;
+    (n.req || []).forEach(r => { if (!up.has(r)) { up.add(r); walkUp(r); } });
+  }
+  function walkDown(id) {
+    const n = conceptMap[id];
+    if (!n) return;
+    (n.ext || []).forEach(e => { if (!down.has(e)) { down.add(e); walkDown(e); } });
+  }
+  walkUp(startId);
+  walkDown(startId);
+  return { up, down };
+}
+
+function updateProgress() {
+  const total = CONCEPTS.length;
+  let done = 0, doing = 0;
+  CONCEPTS.forEach(c => {
+    const s = statusState[c.id];
+    if (s === "done") done++;
+    else if (s === "doing") doing++;
+  });
+  const pctDone = ((done / total) * 100).toFixed(1);
+  const pctDoing = ((doing / total) * 100).toFixed(1);
+  document.getElementById("progText").textContent =
+    `总概念单元：${total} 个 ｜ 已学 ${done}（${pctDone}%） · 学习中 ${doing} · 待学 ${total - done - doing}`;
+  document.getElementById("barDone").style.width = `${pctDone}%`;
+  document.getElementById("barDoing").style.width = `${pctDoing}%`;
+}
+
+function buildLayerChips() {
+  const el = document.getElementById("layerChips");
+  const all = document.createElement("span");
+  all.className = "chip on";
+  all.textContent = "全部层级 (L0-L7)";
+  all.onclick = () => { activeLayer = "all"; render(); };
+  el.appendChild(all);
+
+  LAYERS.forEach(l => {
+    const c = document.createElement("span");
+    c.className = "chip";
+    c.textContent = l.name;
+    c.dataset.l = l.id;
+    c.onclick = () => { activeLayer = activeLayer === l.id ? "all" : l.id; render(); };
+    el.appendChild(c);
+  });
+}
+
+function jumpToConcept(id) {
+  if (activeLayer !== "all" || statusFilter !== "all" || searchQuery || onlyChain) {
+    activeLayer = "all";
+    statusFilter = "all";
+    searchQuery = "";
+    onlyChain = false;
+    document.getElementById("search").value = "";
+    document.getElementById("statusFilter").textContent = "状态：全部";
+    document.getElementById("onlyChainBtn").classList.remove("on");
+    render();
+  }
+  setTimeout(() => {
+    const card = document.getElementById(`card-${id}`);
+    if (card) {
+      card.scrollIntoView({ behavior: "smooth", block: "center" });
+      card.classList.remove("flash");
+      void card.offsetWidth;
+      card.classList.add("flash");
+    }
+  }, 30);
+}
+
+function setFocus(id) {
+  if (focusId === id) { focusId = null; onlyChain = false; }
+  else { focusId = id; }
+  render();
+}
+
+function render() {
+  updateProgress();
+
+  document.querySelectorAll("#layerChips .chip").forEach(ch => {
+    ch.classList.toggle("on", ch.dataset.l ? ch.dataset.l === activeLayer : activeLayer === "all");
+  });
+
+  const banner = document.getElementById("focusBanner");
+  const chain = focusId ? collectChain(focusId) : null;
+  if (focusId && conceptMap[focusId]) {
+    banner.classList.add("show");
+    document.getElementById("focusText").innerHTML =
+      `正在追踪：<b>${conceptMap[focusId].name}</b>（上游前置 <span style="color:#79c0ff">${chain.up.size}</span> 项 · 下游延伸 <span style="color:#d2a8ff">${chain.down.size}</span> 项）`;
+    document.getElementById("onlyChainBtn").classList.toggle("on", onlyChain);
+  } else {
+    banner.classList.remove("show");
+  }
+
+  const root = document.getElementById("content");
+  root.innerHTML = "";
+
+  LAYERS.forEach(layer => {
+    if (activeLayer !== "all" && activeLayer !== layer.id) return;
+
+    const items = CONCEPTS.filter(c => {
+      if (c.layer !== layer.id) return false;
+      const st = statusState[c.id] || "todo";
+      if (statusFilter !== "all" && st !== statusFilter) return false;
+      if (onlyChain && chain && c.id !== focusId && !chain.up.has(c.id) && !chain.down.has(c.id)) return false;
+      if (searchQuery) {
+        const hay = [c.id, c.tech, c.name, c.def, c.intuit, c.pit, c.prac, ...(c.flags || [])]
+          .join(" ").toLowerCase();
+        if (!hay.includes(searchQuery)) return false;
+      }
+      return true;
+    });
+
+    if (items.length === 0) return;
+
+    const sec = document.createElement("section");
+    sec.className = "layer-section";
+    sec.innerHTML = `
+      <div class="layer-head">
+        <span class="layer-badge" style="background:${layer.color}">${layer.id}</span>
+        <span class="layer-title">${layer.name.replace(/^L\d\s·\s/, "")}</span>
+        <span class="layer-desc">${layer.desc}（${items.length} 项）</span>
+      </div>
+    `;
+
+    const grid = document.createElement("div");
+    grid.className = "grid";
+
+    items.forEach(c => {
+      const st = statusState[c.id] || "todo";
+      const card = document.createElement("div");
+      card.id = `card-${c.id}`;
+      let cls = "card";
+      if (allCollapsed) cls += " collapsed";
+      if (chain) {
+        if (c.id === focusId) cls += " hl-target";
+        else if (chain.up.has(c.id)) cls += " hl-up";
+        else if (chain.down.has(c.id)) cls += " hl-down";
+        else cls += " dim";
+      }
+      card.className = cls;
+
+      const flagsHtml = (c.flags || []).map(f => {
+        let fc = "flag";
+        if (f.includes("核心") || f.includes("底座")) fc += " core";
+        else if (f.includes("热点") || f.includes("拆解")) fc += " hot";
+        else if (f.includes("前沿") || f.includes("主线")) fc += " frontier";
+        return `<span class="${fc}">${f}</span>`;
+      }).join("");
+
+      const reqHtml = (c.req || []).map(rid => {
+        const t = conceptMap[rid];
+        return t ? `<span class="rel-chip req" data-jump="${rid}" title="点击跳转">${rid} ${t.name}</span>` : "";
+      }).join("");
+
+      const extHtml = (c.ext || []).map(eid => {
+        const t = conceptMap[eid];
+        return t ? `<span class="rel-chip ext" data-jump="${eid}" title="点击跳转">${eid} ${t.name}</span>` : "";
+      }).join("");
+
+      card.innerHTML = `
+        <div class="card-top">
+          <div>
+            <div class="tech-group">${c.tech}</div>
+            <div class="card-title"><span class="id-tag">${c.id}</span><span>${c.name}</span></div>
+          </div>
+          <button class="status-pill st-${st}" data-toggle-st="${c.id}" title="点击切换状态">${statusLabel(st)}</button>
+        </div>
+        <div class="badges">${flagsHtml}</div>
+        <div class="def">${c.def}</div>
+        <div class="detail-box">
+          <div><b>核心直觉：</b>${c.intuit}</div>
+          <div><b>易错 / 坑点：</b>${c.pit}</div>
+          <div><b>实践 / 资料：</b>${c.prac}</div>
+          ${reqHtml ? `<div class="rel-row"><span class="rel-lbl">前置：</span>${reqHtml}</div>` : ""}
+          ${extHtml ? `<div class="rel-row"><span class="rel-lbl">延伸：</span>${extHtml}</div>` : ""}
+        </div>
+        <div class="card-foot">
+          <button class="mini-btn" data-focus="${c.id}">${focusId === c.id ? "取消追踪" : "🔍 追踪依赖链"}</button>
+          <button class="mini-btn" data-fold="${c.id}">收起/展开</button>
+        </div>
+      `;
+
+      grid.appendChild(card);
+    });
+
+    sec.appendChild(grid);
+    root.appendChild(sec);
+  });
+
+  root.querySelectorAll("[data-toggle-st]").forEach(btn => {
+    btn.addEventListener("click", () => cycleStatus(btn.dataset.toggleSt));
+  });
+  root.querySelectorAll("[data-jump]").forEach(el => {
+    el.addEventListener("click", () => jumpToConcept(el.dataset.jump));
+  });
+  root.querySelectorAll("[data-focus]").forEach(btn => {
+    btn.addEventListener("click", () => setFocus(btn.dataset.focus));
+  });
+  root.querySelectorAll("[data-fold]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.getElementById(`card-${btn.dataset.fold}`)?.classList.toggle("collapsed");
+    });
+  });
+}
+
+document.getElementById("search").addEventListener("input", e => {
+  searchQuery = e.target.value.trim().toLowerCase();
+  render();
+});
+
+document.getElementById("statusFilter").addEventListener("click", e => {
+  const order = ["all", "done", "doing", "todo"];
+  const labels = { all: "状态：全部", done: "状态：已学", doing: "状态：学习中", todo: "状态：待学" };
+  statusFilter = order[(order.indexOf(statusFilter) + 1) % order.length];
+  e.target.textContent = labels[statusFilter];
+  render();
+});
+
+document.getElementById("toggleAll").addEventListener("click", e => {
+  allCollapsed = !allCollapsed;
+  e.target.textContent = allCollapsed ? "展开全部细节" : "折叠全部细节";
+  render();
+});
+
+document.getElementById("resetProgress").addEventListener("click", () => {
+  localStorage.removeItem(STORAGE_KEY);
+  statusState = loadStatus();
+  render();
+});
+
+document.getElementById("onlyChainBtn").addEventListener("click", () => {
+  onlyChain = !onlyChain;
+  render();
+});
+
+document.getElementById("exitFocusBtn").addEventListener("click", () => {
+  focusId = null;
+  onlyChain = false;
+  render();
+});
+
+buildLayerChips();
+render();
+
+// Inject interactive lab buttons onto mapped concepts
+const LAB_MAP = {
+  c07: ['S2 交叉熵实验', 'labs/mse-vs-ce.html'],
+  c08: ['S2 交叉熵实验', 'labs/mse-vs-ce.html'],
+  c14: ['S2 交叉熵实验', 'labs/mse-vs-ce.html'],
+  c25: ['S1 MLP 实验', 'labs/mlp-backprop.html'],
+  c26: ['S1 MLP 实验', 'labs/mlp-backprop.html'],
+  c27: ['S1 MLP 实验', 'labs/mlp-backprop.html'],
+  c28: ['S1 MLP 实验', 'labs/mlp-backprop.html'],
+};
+const _origRender = render;
+render = function() {
+  _origRender();
+  Object.entries(LAB_MAP).forEach(([id, [label, href]]) => {
+    const foot = document.querySelector('#card-' + id + ' .card-foot');
+    if (foot && !foot.querySelector('.lab-jump')) {
+      const a = document.createElement('a');
+      a.className = 'mini-btn lab-jump';
+      a.href = href;
+      a.style.color = '#7ee787';
+      a.style.borderColor = 'rgba(126,231,135,0.45)';
+      a.style.textDecoration = 'none';
+      a.textContent = '▶ ' + label;
+      foot.insertBefore(a, foot.firstChild);
+    }
+  });
+};
+render();
+</script>
+</body>
+</html>

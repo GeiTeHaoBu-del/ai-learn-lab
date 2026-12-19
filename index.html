@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>个人学习工作台 · AI 原理与工程交互站</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<nav class="site-nav">
+  <div class="nav-inner">
+    <a class="brand" href="index.html"><span class="brand-dot"></span>AI 学习工作台</a>
+    <div class="nav-links">
+      <a class="active" href="index.html">首页</a>
+      <a href="depth-axis.html">概念深度轴</a>
+      <a href="timeline.html">技术时间轴</a>
+      <a href="labs/mlp-backprop.html">S1 MLP</a>
+      <a href="labs/mse-vs-ce.html">S2 交叉熵</a>
+    </div>
+  </div>
+</nav>
+
+<main class="wrap">
+  <section class="hero">
+    <span class="badge info" id="stageBadge">当前阶段</span>
+    <h1 id="heroTitle" style="margin-top:8px">AI 应用开发学习工作台</h1>
+    <p id="heroSub"></p>
+    <p id="stageNote" style="margin-top:8px;color:#e6edf3;font-size:.88rem"></p>
+    <div class="bar-bg"><div class="bar-done" id="barDone"></div><div class="bar-doing" id="barDoing"></div></div>
+    <div id="progCaption" style="font-size:.8rem;color:var(--muted);margin-top:6px"></div>
+  </section>
+
+  <section class="stats-grid" id="statsGrid"></section>
+
+  <div class="sec-title">
+    <span>交互可视化实验室</span>
+    <span class="sec-sub">手机触屏友好 · 优先把最难懂的机制做活</span>
+  </div>
+  <section class="card-grid" id="labsGrid"></section>
+
+  <div class="sec-title">
+    <span>知识地图入口</span>
+  </div>
+  <section class="card-grid">
+    <div class="card">
+      <span class="badge s1">106 原子概念</span>
+      <h3>AI 技术概念深度轴</h3>
+      <p>按知识依赖深度从 L0 数学底座一直拆解到 L7 世界模型 JEPA 与 RSI。支持点击切换进度、追踪上下游依赖链，并直达交互实验。</p>
+      <div class="btn-row" style="margin-top:auto">
+        <a class="btn primary sm" href="depth-axis.html">打开概念深度轴 →</a>
+      </div>
+    </div>
+    <div class="card">
+      <span class="badge info">1805 → 2026</span>
+      <h3>AI 技术提出时间轴</h3>
+      <p>按提出年份还原每项技术的「痛点 → 核心机制 → 后续演进」，支持关键词检索、仅看里程碑、按时代筛选。</p>
+      <div class="btn-row" style="margin-top:auto">
+        <a class="btn sm" href="timeline.html">打开技术时间轴 →</a>
+      </div>
+    </div>
+  </section>
+
+  <div class="sec-title">
+    <span>近期学习里程碑</span>
+    <span class="sec-sub" id="updatedAt"></span>
+  </div>
+  <section class="panel" id="milestones"></section>
+
+  <div class="sec-title">
+    <span>进度备份与跨设备同步</span>
+  </div>
+  <section class="panel">
+    <p style="margin:0 0 10px;font-size:.86rem;color:var(--muted)">
+      学习状态默认保存在当前浏览器的 <code>localStorage</code>（纯静态零后端）。换设备时可一键导出 JSON 备份或导入恢复。
+    </p>
+    <div class="btn-row">
+      <button class="btn sm" id="exportBtn">导出进度 JSON</button>
+      <button class="btn sm" id="importBtn">导入进度 JSON</button>
+      <input type="file" id="importFile" accept=".json" style="display:none">
+      <span id="syncMsg" style="font-size:.82rem;color:#7ee787"></span>
+    </div>
+  </section>
+
+  <footer>
+    纯静态个人学习站点 · 适配手机 / 电脑浏览器 · 零外部依赖
+  </footer>
+</main>
+
+<script src="assets/data.js"></script>
+<script>
+const site = window.LEARN_SITE;
+const prog = window.getConceptProgress();
+const pctDone = ((prog.done / prog.total) * 100).toFixed(1);
+const pctDoing = ((prog.doing / prog.total) * 100).toFixed(1);
+
+document.getElementById("stageBadge").textContent = "当前阶段：" + site.profile.currentStage;
+document.getElementById("heroTitle").textContent = site.profile.title;
+document.getElementById("heroSub").textContent = site.profile.subtitle;
+document.getElementById("stageNote").textContent = site.profile.stageNote;
+document.getElementById("updatedAt").textContent = "更新于 " + site.profile.updatedAt;
+document.getElementById("barDone").style.width = pctDone + "%";
+document.getElementById("barDoing").style.width = pctDoing + "%";
+document.getElementById("progCaption").textContent =
+  `106 个原子概念中：已掌握 ${prog.done}（${pctDone}%）· 学习中 ${prog.doing} · 待攻克 ${prog.todo}`;
+
+const liveLabs = site.labs.filter(l => l.status === "live").length;
+document.getElementById("statsGrid").innerHTML = `
+  <div class="stat-card"><div class="stat-num" style="color:#7ee787">${prog.done}</div><div class="stat-lbl">已学概念单元</div></div>
+  <div class="stat-card"><div class="stat-num" style="color:#d29922">${prog.doing}</div><div class="stat-lbl">学习中</div></div>
+  <div class="stat-card"><div class="stat-num">${prog.total}</div><div class="stat-lbl">概念总单元 (L0–L7)</div></div>
+  <div class="stat-card"><div class="stat-num" style="color:#58a6ff">${liveLabs} / ${site.labs.length}</div><div class="stat-lbl">交互实验已上线</div></div>
+`;
+
+document.getElementById("labsGrid").innerHTML = site.labs.map(lab => `
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+      <span class="badge ${lab.status === "live" ? "s1" : "plan"}">${lab.id} · ${lab.status === "live" ? "已上线" : "规划中"}</span>
+      <span style="font-size:.74rem;color:var(--muted)">${lab.concepts.join(", ")}</span>
+    </div>
+    <h3>${lab.title}</h3>
+    <p>${lab.desc}</p>
+    <div class="btn-row" style="margin-top:auto">
+      ${lab.status === "live"
+        ? `<a class="btn primary sm" href="${lab.href}">开始交互实验 →</a>`
+        : `<span style="font-size:.78rem;color:var(--muted)">按学习节奏后续解锁</span>`}
+    </div>
+  </div>
+`).join("");
+
+document.getElementById("milestones").innerHTML = site.recentMilestones.map((m, idx) => `
+  <div style="display:flex;gap:12px;align-items:flex-start;padding:8px 0;${idx ? "border-top:1px dashed var(--line)" : ""}">
+    <span style="font-family:monospace;font-size:.82rem;color:#79c0ff;white-space:nowrap">${m.date}</span>
+    <span style="font-size:.88rem">${m.text}</span>
+  </div>
+`).join("");
+
+document.getElementById("exportBtn").addEventListener("click", () => {
+  const data = localStorage.getItem(site.storageKey) || "{}";
+  const blob = new Blob([data], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `ai-learn-progress-${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  document.getElementById("syncMsg").textContent = "已导出备份文件";
+});
+
+document.getElementById("importBtn").addEventListener("click", () => {
+  document.getElementById("importFile").click();
+});
+
+document.getElementById("importFile").addEventListener("change", (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(String(reader.result));
+      localStorage.setItem(site.storageKey, JSON.stringify(parsed));
+      location.reload();
+    } catch (_) {
+      document.getElementById("syncMsg").textContent = "JSON 格式无效";
+    }
+  };
+  reader.readAsText(file);
+});
+</script>
+</body>
+</html>

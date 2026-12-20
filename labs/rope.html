@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>S7 · RoPE 旋转位置编码二维圆盘</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<nav class="site-nav">
+  <div class="nav-inner">
+    <a class="brand" href="../index.html"><span class="brand-dot"></span>AI 学习工作台</a>
+    <div class="nav-links">
+      <a href="../index.html">首页</a>
+      <a href="../depth-axis.html">概念深度轴</a>
+      <a href="../timeline.html">技术时间轴</a>
+      <a class="active" href="rope.html">S7 RoPE</a>
+    </div>
+  </div>
+</nav>
+
+<main class="wrap">
+  <section class="hero">
+    <div class="btn-row" style="margin-bottom:6px">
+      <span class="badge s1">S7 · Transformer 专区</span>
+      <span class="badge">对应概念：c46 / c47</span>
+    </div>
+    <h1>RoPE 旋转位置编码（为什么夹角只取决于相对距离）</h1>
+    <p>把词向量两两配对当成平面上的指针：位置 <code>m</code> 转 <code>m·θ</code>，位置 <code>n</code> 转 <code>n·θ</code>。拖动两个词的位置，你会发现只要距离 <code>m − n</code> 不变，点积永远一模一样！</p>
+  </section>
+
+  <div class="lab-grid">
+    <div class="panel">
+      <svg id="ropeSvg" class="diagram" viewBox="0 0 380 340"></svg>
+    </div>
+    <div class="panel" style="display:flex;flex-direction:column;gap:12px">
+      <div class="ctrl-group" style="margin:0">
+        <div class="ctrl-label"><span>词 Q 的位置 m</span><b id="mVal">3</b></div>
+        <input type="range" id="mSlider" min="0" max="16" value="3">
+      </div>
+      <div class="ctrl-group" style="margin:0">
+        <div class="ctrl-label"><span>词 K 的位置 n</span><b id="nVal">1</b></div>
+        <input type="range" id="nSlider" min="0" max="16" value="1">
+      </div>
+      <div class="ctrl-group" style="margin:0">
+        <div class="ctrl-label"><span>单步旋转角 θ（度）</span><b id="thetaVal">20°</b></div>
+        <input type="range" id="thetaSlider" min="5" max="45" value="20">
+      </div>
+      <div class="btn-row">
+        <button class="btn sm primary" id="shiftBtn">同时右移 +3（保持相对距离不变）</button>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi"><div class="k-lbl">相对距离 (m − n)</div><div class="k-val" id="diffVal">2</div></div>
+        <div class="kpi ce"><div class="k-lbl">夹角 (m−n)·θ</div><div class="k-val" id="angVal">40°</div></div>
+        <div class="kpi"><div class="k-lbl">旋转后 Q·K 点积</div><div class="k-val" id="dotVal" style="color:#58a6ff">0.766</div></div>
+        <div class="kpi"><div class="k-lbl">绝对位置改变影响</div><div class="k-val" style="color:#7ee787">0.000</div></div>
+      </div>
+      <div class="panel" style="background:var(--card2)">
+        <b style="font-size:.9rem">1 分钟看懂</b>
+        <p style="margin:4px 0 0;font-size:.83rem;color:var(--muted)">
+          点积只看两个向量的<b>夹角余弦</b>。给 Q 和 K 同时转同一个角度（比如都右移 +3 个位置），两个指针一起转，它们之间的夹角和点积<b>绝对不变</b>！这就是现代开源 LLM（LLaMA / Qwen / DeepSeek）几乎全部用 RoPE 的原因。
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <a href="attention-qkv.html">← 上一个：S6 Self-Attention</a> · <a href="sampling.html">下一个：S8 解码采样 →</a>
+  </footer>
+</main>
+
+<script>
+const el = id => document.getElementById(id);
+function render() {
+  const m = +el("mSlider").value;
+  const n = +el("nSlider").value;
+  const deg = +el("thetaSlider").value;
+  el("mVal").textContent = m;
+  el("nVal").textContent = n;
+  el("thetaVal").textContent = `${deg}°`;
+
+  const radM = (m * deg * Math.PI) / 180;
+  const radN = (n * deg * Math.PI) / 180;
+  const diff = m - n;
+  const dot = Math.cos(radM - radN);
+
+  el("diffVal").textContent = `${diff}`;
+  el("angVal").textContent = `${diff * deg}°`;
+  el("dotVal").textContent = dot.toFixed(4);
+
+  const cx = 190, cy = 170, R = 115;
+  const qx = cx + Math.cos(radM) * R, qy = cy - Math.sin(radM) * R;
+  const kx = cx + Math.cos(radN) * R, ky = cy - Math.sin(radN) * R;
+
+  // arc between angles
+  const a1 = Math.min(radM, radN), a2 = Math.max(radM, radN);
+  const rArc = 44;
+  const large = (a2 - a1) > Math.PI ? 1 : 0;
+  const ax1 = cx + Math.cos(a1) * rArc, ay1 = cy - Math.sin(a1) * rArc;
+  const ax2 = cx + Math.cos(a2) * rArc, ay2 = cy - Math.sin(a2) * rArc;
+
+  el("ropeSvg").innerHTML = `
+    <circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#30363d" stroke-width="1.5" stroke-dasharray="4,4"/>
+    <line x1="${cx-R-18}" y1="${cy}" x2="${cx+R+18}" y2="${cy}" stroke="#262c36"/>
+    <line x1="${cx}" y1="${cy-R-18}" x2="${cx}" y2="${cy+R+18}" stroke="#262c36"/>
+    <path d="M ${ax1} ${ay1} A ${rArc} ${rArc} 0 ${large} 0 ${ax2} ${ay2}" fill="rgba(126,231,135,0.16)" stroke="#7ee787" stroke-width="2"/>
+    <line x1="${cx}" y1="${cy}" x2="${kx}" y2="${ky}" stroke="#ffa657" stroke-width="3"/>
+    <circle cx="${kx}" cy="${ky}" r="6" fill="#ffa657"/>
+    <text x="${kx + (Math.cos(radN)>=0?12:-12)}" y="${ky + (Math.sin(radN)>=0?-8:16)}" text-anchor="middle" fill="#ffa657" font-size="12" font-weight="700" font-family="monospace">K (n=${n})</text>
+    <line x1="${cx}" y1="${cy}" x2="${qx}" y2="${qy}" stroke="#58a6ff" stroke-width="3"/>
+    <circle cx="${qx}" cy="${qy}" r="6" fill="#58a6ff"/>
+    <text x="${qx + (Math.cos(radM)>=0?12:-12)}" y="${qy + (Math.sin(radM)>=0?-8:16)}" text-anchor="middle" fill="#58a6ff" font-size="12" font-weight="700" font-family="monospace">Q (m=${m})</text>
+    <text x="${cx}" y="320" text-anchor="middle" fill="#7ee787" font-size="12" font-family="monospace">Q·K = cos((m−n)θ) = cos(${diff * deg}°) = ${dot.toFixed(4)}</text>
+  `;
+}
+
+["mSlider","nSlider","thetaSlider"].forEach(id => el(id).addEventListener("input", render));
+el("shiftBtn").addEventListener("click", () => {
+  let m = +el("mSlider").value + 3;
+  let n = +el("nSlider").value + 3;
+  if (m > 16 || n > 16) { m -= 10; n -= 10; }
+  el("mSlider").value = Math.max(0, m);
+  el("nSlider").value = Math.max(0, n);
+  render();
+});
+render();
+</script>
+</body>
+</html>

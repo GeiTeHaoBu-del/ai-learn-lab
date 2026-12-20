@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>S3 · 矩阵乘法与张量 Shape [B,T,D]</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<nav class="site-nav">
+  <div class="nav-inner">
+    <a class="brand" href="../index.html"><span class="brand-dot"></span>AI 学习工作台</a>
+    <div class="nav-links">
+      <a href="../index.html">首页</a>
+      <a href="../depth-axis.html">概念深度轴</a>
+      <a href="../timeline.html">技术时间轴</a>
+      <a class="active" href="matrix-shape.html">S3 Shape</a>
+    </div>
+  </div>
+</nav>
+
+<main class="wrap">
+  <section class="hero">
+    <div class="btn-row" style="margin-bottom:6px">
+      <span class="badge s1">S3 · Transformer 专区</span>
+      <span class="badge">对应概念：c02 / c27</span>
+    </div>
+    <h1>矩阵乘法与张量 Shape [B, T, D]</h1>
+    <p>拖动 Batch（句数）、Seq（词数）、Dim（向量维）和输出维 H，实时观察张量形状如何对齐、参数量怎么计算、以及每个词是如何并行做线性变换的。</p>
+  </section>
+
+  <div class="panel" style="margin-bottom:14px">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px">
+      <div class="ctrl-group" style="margin:0">
+        <div class="ctrl-label"><span>B (Batch 句数)</span><b id="bVal">2</b></div>
+        <input type="range" id="bSlider" min="1" max="8" value="2">
+      </div>
+      <div class="ctrl-group" style="margin:0">
+        <div class="ctrl-label"><span>T (Seq_len 词数)</span><b id="tVal">4</b></div>
+        <input type="range" id="tSlider" min="1" max="12" value="4">
+      </div>
+      <div class="ctrl-group" style="margin:0">
+        <div class="ctrl-label"><span>D (输入维度 d_model)</span><b id="dVal">4</b></div>
+        <input type="range" id="dSlider" min="2" max="16" value="4">
+      </div>
+      <div class="ctrl-group" style="margin:0">
+        <div class="ctrl-label"><span>H (输出维度)</span><b id="hVal">8</b></div>
+        <input type="range" id="hSlider" min="2" max="24" value="8">
+      </div>
+    </div>
+    <div class="btn-row" style="margin-top:10px">
+      <button class="btn sm active" id="presetFfnUp">FFN 升维 (4→16)</button>
+      <button class="btn sm" id="presetFfnDown">FFN 降维 (16→4)</button>
+      <button class="btn sm" id="presetQkv">单头 Q/K/V 投影</button>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-bottom:14px">
+    <svg id="shapeSvg" class="diagram" viewBox="0 0 820 260"></svg>
+    <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-top:12px">
+      <div class="kpi"><div class="k-lbl">输入张量 X</div><div class="k-val" id="kX">[2, 4, 4]</div></div>
+      <div class="kpi"><div class="k-lbl">权重矩阵 W</div><div class="k-val" style="color:#ffa657" id="kW">[4, 8]</div></div>
+      <div class="kpi"><div class="k-lbl">偏置 b (广播)</div><div class="k-val" style="color:#d2a8ff" id="kB">[8]</div></div>
+      <div class="kpi ce"><div class="k-lbl">输出张量 Y</div><div class="k-val" id="kY">[2, 4, 8]</div></div>
+      <div class="kpi"><div class="k-lbl">该层参数量 (W+b)</div><div class="k-val" id="kParams">40</div></div>
+      <div class="kpi"><div class="k-lbl">乘加运算量 (MACs)</div><div class="k-val" id="kMacs">256</div></div>
+    </div>
+  </div>
+
+  <div class="explain-grid">
+    <div class="panel">
+      <h3 style="margin:0 0 6px;font-size:.98rem">1 分钟看懂</h3>
+      <p style="margin:0;font-size:.85rem;color:var(--muted)">
+        • <b>内维对齐铁律</b>：<code>[B, T, <b>D</b>] @ [<b>D</b>, H] → [B, T, H]</code>。<br>
+        • 前两维 <code>B</code> 和 <code>T</code> 互不干扰——等价于用<b>同一套权重 W</b>，同时对 <code>B×T</code> 个词各自独立做一次 <code>D→H</code> 变换。<br>
+        • 偏置 <code>b</code> 形状是 <code>[H]</code>，会自动<b>广播</b>加到每一个词上。
+      </p>
+    </div>
+    <div class="panel">
+      <h3 style="margin:0 0 6px;font-size:.98rem">动手试一试</h3>
+      <p style="margin:0;font-size:.85rem;color:var(--muted)">
+        1. 拖动 <b>B (句数)</b> 从 1 到 8，观察 <b>参数量</b> 变不变？（答案：不变！只有算力 MACs 翻 8 倍。）<br>
+        2. 点「<b>FFN 升维</b>」再点「<b>FFN 降维</b>」，体会 Transformer 每层如何先把词向量摊开再压回。
+      </p>
+    </div>
+    <div class="panel">
+      <h3 style="margin:0 0 6px;font-size:.98rem">1 道检查题</h3>
+      <p style="margin:0 0 8px;font-size:.85rem;color:#e6edf3">
+        如果输入张量是 <code>[4, 10, 512]</code>，经过一个把维度升到 <code>2048</code> 的 Linear 层，权重 W 形状和偏置 b 形状各是多少？
+      </p>
+      <button class="btn sm" id="quizBtn">显示 / 隐藏答案</button>
+      <div class="quiz-ans" id="quizAns">
+        权重 <code>W = [512, 2048]</code>，偏置 <code>b = [2048]</code>，输出 <code>Y = [4, 10, 2048]</code>。
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <a href="mse-vs-ce.html">← 上一个：S2 交叉熵</a> · <a href="residual-grad.html">下一个：S4 残差与梯度消失 →</a>
+  </footer>
+</main>
+
+<script>
+const el = id => document.getElementById(id);
+function render() {
+  const B = +el("bSlider").value;
+  const T = +el("tSlider").value;
+  const D = +el("dSlider").value;
+  const H = +el("hSlider").value;
+  el("bVal").textContent = B;
+  el("tVal").textContent = T;
+  el("dVal").textContent = D;
+  el("hVal").textContent = H;
+
+  el("kX").textContent = `[${B}, ${T}, ${D}]`;
+  el("kW").textContent = `[${D}, ${H}]`;
+  el("kB").textContent = `[${H}]`;
+  el("kY").textContent = `[${B}, ${T}, ${H}]`;
+  el("kParams").textContent = (D * H + H).toLocaleString();
+  el("kMacs").textContent = (B * T * D * H).toLocaleString();
+
+  const svg = el("shapeSvg");
+  const wScale = v => Math.min(120, Math.max(36, 26 + v * 5));
+  const hScale = v => Math.min(115, Math.max(38, 28 + v * 6));
+  const xW = wScale(D), xH = hScale(T);
+  const mW = wScale(H), mH = hScale(D);
+  const yW = wScale(H), yH = hScale(T);
+  const cy = 128;
+
+  let stack = "";
+  const showLayers = Math.min(B, 4);
+  for (let i = showLayers - 1; i >= 0; i--) {
+    const off = i * 7;
+    stack += `<rect x="${60 + off}" y="${cy - xH/2 - off}" width="${xW}" height="${xH}" rx="6" fill="rgba(88,166,255,${i===0?0.28:0.12})" stroke="#58a6ff" stroke-width="${i===0?2:1}"/>`;
+  }
+  let yStack = "";
+  for (let i = showLayers - 1; i >= 0; i--) {
+    const off = i * 7;
+    yStack += `<rect x="${560 + off}" y="${cy - yH/2 - off}" width="${yW}" height="${yH}" rx="6" fill="rgba(126,231,135,${i===0?0.28:0.12})" stroke="#7ee787" stroke-width="${i===0?2:1}"/>`;
+  }
+
+  svg.innerHTML = `
+    ${stack}
+    <text x="${60 + xW/2}" y="${cy + 4}" text-anchor="middle" fill="#e6edf3" font-size="12" font-family="monospace">${T}×${D}</text>
+    <text x="${60 + xW/2}" y="${cy + xH/2 + 22}" text-anchor="middle" fill="#79c0ff" font-size="12" font-weight="700">X: [${B}, ${T}, ${D}]</text>
+    <text x="${60 + xW/2}" y="${cy + xH/2 + 39}" text-anchor="middle" fill="#8b949e" font-size="10.5">叠 ${B} 句（Batch）</text>
+
+    <text x="238" y="${cy + 6}" text-anchor="middle" fill="#e6edf3" font-size="22" font-weight="700">@</text>
+
+    <rect x="275" y="${cy - mH/2}" width="${mW}" height="${mH}" rx="6" fill="rgba(255,166,87,0.22)" stroke="#ffa657" stroke-width="2"/>
+    <text x="${275 + mW/2}" y="${cy + 4}" text-anchor="middle" fill="#e6edf3" font-size="12" font-family="monospace">${D}×${H}</text>
+    <text x="${275 + mW/2}" y="${cy + mH/2 + 22}" text-anchor="middle" fill="#ffa657" font-size="12" font-weight="700">W: [${D}, ${H}]</text>
+    <text x="${275 + mW/2}" y="${cy + mH/2 + 39}" text-anchor="middle" fill="#8b949e" font-size="10.5">共享参数（不随 B 变）</text>
+
+    <text x="432" y="${cy + 6}" text-anchor="middle" fill="#d2a8ff" font-size="20" font-weight="700">+</text>
+    <rect x="454" y="${cy - 16}" width="52" height="32" rx="6" fill="rgba(210,168,255,0.2)" stroke="#d2a8ff" stroke-width="1.8"/>
+    <text x="480" y="${cy + 4}" text-anchor="middle" fill="#e6edf3" font-size="11" font-family="monospace">b:[${H}]</text>
+    <text x="480" y="${cy + 34}" text-anchor="middle" fill="#8b949e" font-size="10">广播</text>
+
+    <text x="530" y="${cy + 6}" text-anchor="middle" fill="#e6edf3" font-size="22" font-weight="700">=</text>
+
+    ${yStack}
+    <text x="${560 + yW/2}" y="${cy + 4}" text-anchor="middle" fill="#e6edf3" font-size="12" font-family="monospace">${T}×${H}</text>
+    <text x="${560 + yW/2}" y="${cy + yH/2 + 22}" text-anchor="middle" fill="#7ee787" font-size="12" font-weight="700">Y: [${B}, ${T}, ${H}]</text>
+    <text x="${560 + yW/2}" y="${cy + yH/2 + 39}" text-anchor="middle" fill="#8b949e" font-size="10.5">一次并行算出 ${B*T} 个词</text>
+
+    <rect x="18" y="14" width="784" height="28" rx="6" fill="rgba(227,179,65,0.08)" stroke="rgba(227,179,65,0.3)"/>
+    <text x="410" y="32" text-anchor="middle" fill="#e3b341" font-size="11.5" font-family="monospace">内维对齐检查：X 最后一维 (${D}) === W 第一维 (${D}) ✓  →  输出最后一维变为 ${H}</text>
+  `;
+}
+
+["bSlider","tSlider","dSlider","hSlider"].forEach(id => el(id).addEventListener("input", render));
+el("presetFfnUp").addEventListener("click", () => { el("dSlider").value = 4; el("hSlider").value = 16; render(); });
+el("presetFfnDown").addEventListener("click", () => { el("dSlider").value = 16; el("hSlider").value = 4; render(); });
+el("presetQkv").addEventListener("click", () => { el("dSlider").value = 8; el("hSlider").value = 8; render(); });
+el("quizBtn").addEventListener("click", () => el("quizAns").classList.toggle("show"));
+render();
+</script>
+</body>
+</html>

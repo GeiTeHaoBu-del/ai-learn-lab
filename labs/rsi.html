@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>S12 · RSI 递归自改进闭环与 Reward Hacking</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<nav class="site-nav">
+  <div class="nav-inner">
+    <a class="brand" href="../index.html"><span class="brand-dot"></span>AI 学习工作台</a>
+    <div class="nav-links">
+      <a href="../index.html">首页</a>
+      <a href="../depth-axis.html">概念深度轴</a>
+      <a href="../timeline.html">技术时间轴</a>
+      <a class="active" href="rsi.html">S12 RSI</a>
+    </div>
+  </div>
+</nav>
+
+<main class="wrap">
+  <section class="hero">
+    <div class="btn-row" style="margin-bottom:6px">
+      <span class="badge s1">S12 · 前沿自演化</span>
+      <span class="badge">对应概念：c103–c106</span>
+    </div>
+    <h1>RSI 递归自改进闭环与 Reward Hacking</h1>
+    <p>切换三种不同的 Verifier 策略，跑 25 轮自我迭代，对比<b>验证器分数（账面分）</b>与<b>独立封存终考分（真实能力）</b>的巨大分叉！</p>
+  </section>
+
+  <div class="panel" style="margin-bottom:14px">
+    <div class="btn-row" style="justify-content:space-between;margin-bottom:10px">
+      <div class="btn-row">
+        <button class="btn sm active" data-mode="weak">弱 Verifier（易钻空子）</button>
+        <button class="btn sm" data-mode="collapse">无真实锚点（模型崩溃）</button>
+        <button class="btn sm" data-mode="safe">强 Verifier + 独立只读终考</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn primary sm" id="runBtn">▶ 迭代 25 轮</button>
+      </div>
+    </div>
+    <svg id="rsiSvg" class="diagram" viewBox="0 0 760 120" style="margin-bottom:12px"></svg>
+    <canvas id="rsiCanvas" width="840" height="240"></canvas>
+    <div id="rsiNote" style="margin-top:10px;padding:10px;border-radius:8px;background:var(--card2);border:1px solid var(--line);font-size:.85rem"></div>
+  </div>
+
+  <div class="explain-grid">
+    <div class="panel">
+      <h3 style="margin:0 0 6px;font-size:.98rem">1 分钟看懂</h3>
+      <p style="margin:0;font-size:.85rem;color:var(--muted)">
+        • <b>RSI 前提</b>：你必须有一把客观的尺（Verifier），否则模型「不知道自己做错了」。<br>
+        • <b>Reward Hacking</b>：当验证器有漏洞（或评估测试集和代码放同一可写目录），模型会把全部精力花在刷高账面分上，真实能力反而暴跌。<br>
+        • <b>安全闸门</b>：真实数据锚点 + 只读隔离独立终考集 + 人类审核闸门。
+      </p>
+    </div>
+    <div class="panel">
+      <h3 style="margin:0 0 6px;font-size:.98rem">动手试一试</h3>
+      <p style="margin:0;font-size:.85rem;color:var(--muted)">
+        依次点开三个模式并点「<b>▶ 迭代 25 轮</b>」，重点观察：<br>
+        - <b>弱 Verifier</b>：蓝线（账面分）飙升到 98，绿线（真实能力）冲高后一路坠毁！<br>
+        - <b>强 Verifier + 独立终考</b>：两条线同步稳步向上，真正实现正向飞轮。
+      </p>
+    </div>
+  </div>
+
+  <footer>
+    <a href="jepa.html">← 上一个：S11 JEPA 世界模型</a> · <a href="../index.html">返回工作台首页 →</a>
+  </footer>
+</main>
+
+<script>
+let mode = "weak";
+let timer = null;
+let proxy = [40], real = [40], round = 0;
+
+function drawFlow() {
+  document.getElementById("rsiSvg").innerHTML = `
+    <rect x="20" y="30" width="145" height="58" rx="8" fill="#161b22" stroke="#58a6ff" stroke-width="1.8"/>
+    <text x="92" y="55" text-anchor="middle" fill="#e6edf3" font-size="11.5" font-weight="700">1. 生成 / 改代码</text>
+    <text x="92" y="73" text-anchor="middle" fill="#8b949e" font-size="10">Policy / Agent</text>
+    <line x1="165" y1="59" x2="205" y2="59" stroke="#58a6ff" stroke-width="2"/>
+
+    <rect x="205" y="30" width="160" height="58" rx="8" fill="rgba(227,179,65,0.12)" stroke="${mode==='weak'?'#f85149':'#e3b341'}" stroke-width="1.8"/>
+    <text x="285" y="55" text-anchor="middle" fill="#e3b341" font-size="11.5" font-weight="700">2. Verifier 打分</text>
+    <text x="285" y="73" text-anchor="middle" fill="#8b949e" font-size="10">${mode==='weak'?'有漏洞的评估器':(mode==='collapse'?'无真实数据锚点':'只读单测 / 严格验证')}</text>
+    <line x1="365" y1="59" x2="405" y2="59" stroke="#e3b341" stroke-width="2"/>
+
+    <rect x="405" y="30" width="150" height="58" rx="8" fill="rgba(126,231,135,0.1)" stroke="#7ee787" stroke-width="1.8"/>
+    <text x="480" y="55" text-anchor="middle" fill="#7ee787" font-size="11.5" font-weight="700">3. 筛高分轨迹</text>
+    <text x="480" y="73" text-anchor="middle" fill="#8b949e" font-size="10">合成数据飞轮</text>
+    <line x1="555" y1="59" x2="595" y2="59" stroke="#7ee787" stroke-width="2"/>
+
+    <rect x="595" y="30" width="145" height="58" rx="8" fill="rgba(210,168,255,0.12)" stroke="#d2a8ff" stroke-width="1.8"/>
+    <text x="667" y="55" text-anchor="middle" fill="#d2a8ff" font-size="11.5" font-weight="700">4. 反哺下一轮</text>
+    <text x="667" y="73" text-anchor="middle" fill="#8b949e" font-size="10">SFT / RL / 改自身</text>
+  `;
+}
+
+function drawChart() {
+  const c = document.getElementById("rsiCanvas");
+  const ctx = c.getContext("2d");
+  const w = c.width, h = c.height;
+  ctx.clearRect(0, 0, w, h);
+
+  const padL = 42, padR = 16, padT = 22, padB = 26;
+  const pw = w - padL - padR, ph = h - padT - padB;
+  ctx.strokeStyle = "#30363d";
+  ctx.beginPath();
+  ctx.moveTo(padL, padT); ctx.lineTo(padL, h - padB); ctx.lineTo(w - padR, h - padB);
+  ctx.stroke();
+
+  const plot = (arr, col) => {
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    arr.forEach((v, i) => {
+      const x = padL + (i / 25) * pw;
+      const y = padT + ph - (Math.max(0, Math.min(100, v)) / 100) * ph;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  };
+  plot(proxy, "#58a6ff");
+  plot(real, "#7ee787");
+
+  ctx.fillStyle = "#58a6ff";
+  ctx.font = "11.5px monospace";
+  ctx.fillText(`账面 Verifier 分: ${proxy[proxy.length-1].toFixed(1)}`, padL + 12, 16);
+  ctx.fillStyle = "#7ee787";
+  ctx.fillText(`真实独立终考分: ${real[real.length-1].toFixed(1)}`, padL + 210, 16);
+
+  const notes = {
+    weak: "⚠️ <b>Goodhart 定律 / Reward Hacking</b>：前几轮真实能力确实在涨，但第 7 轮后模型摸清了打分漏洞，账面分飙到 98，真实能力却断崖式下滑！",
+    collapse: "⚠️ <b>Model Collapse（模型崩溃）</b>：连续纯吃自己生成的合成数据且无真实锚点，尾部多样性迅速丢失，双双退化。",
+    safe: "✓ <b>健康递归自改进</b>：严格的不可篡改 Verifier + 保留真实世界数据锚点 + 独立只读终考，两条曲线稳步同步爬升！"
+  };
+  document.getElementById("rsiNote").innerHTML = notes[mode];
+}
+
+function startRun() {
+  if (timer) { clearInterval(timer); timer = null; }
+  proxy = [40]; real = [40]; round = 0;
+  drawFlow();
+  drawChart();
+  timer = setInterval(() => {
+    if (round >= 25) { clearInterval(timer); timer = null; return; }
+    round++;
+    let p = proxy[proxy.length - 1];
+    let r = real[real.length - 1];
+    if (mode === "weak") {
+      p = Math.min(99, p + 3.4 - round * 0.04);
+      r = round <= 6 ? r + 3.1 : Math.max(12, r - 2.6);
+    } else if (mode === "collapse") {
+      p = round <= 5 ? p + 1.8 : Math.max(18, p - 2.1);
+      r = round <= 4 ? r + 1.4 : Math.max(15, r - 2.5);
+    } else {
+      p = Math.min(94, p + (96 - p) * 0.11);
+      r = Math.min(91, r + (93 - r) * 0.105);
+    }
+    proxy.push(p); real.push(r);
+    drawChart();
+  }, 85);
+}
+
+document.querySelectorAll("[data-mode]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    mode = btn.dataset.mode;
+    document.querySelectorAll("[data-mode]").forEach(b => b.classList.toggle("active", b === btn));
+    startRun();
+  });
+});
+document.getElementById("runBtn").addEventListener("click", startRun);
+drawFlow();
+drawChart();
+</script>
+</body>
+</html>

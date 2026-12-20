@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>S9 · FlashAttention 分块 Tiling 原理</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<nav class="site-nav">
+  <div class="nav-inner">
+    <a class="brand" href="../index.html"><span class="brand-dot"></span>AI 学习工作台</a>
+    <div class="nav-links">
+      <a href="../index.html">首页</a>
+      <a href="../depth-axis.html">概念深度轴</a>
+      <a href="../timeline.html">技术时间轴</a>
+      <a class="active" href="flash-attention.html">S9 FlashAtt</a>
+    </div>
+  </div>
+</nav>
+
+<main class="wrap">
+  <section class="hero">
+    <div class="btn-row" style="margin-bottom:6px">
+      <span class="badge s1">S9 · 硬件感知加速</span>
+      <span class="badge">对应概念：c56</span>
+    </div>
+    <h1>FlashAttention（SRAM 分块 Tiling vs HBM 反复读写）</h1>
+    <p>数学结果 <b>100% 一模一样</b>，为什么 FlashAttention 快好几倍还省显存？核心不是少做乘法，而是<b>不把巨大的 N×N 注意力矩阵写回慢速 HBM 显存</b>！</p>
+  </section>
+
+  <div class="panel" style="margin-bottom:14px">
+    <div class="btn-row" style="justify-content:space-between;margin-bottom:10px">
+      <div class="btn-row">
+        <button class="btn sm active" id="modeStd">标准 Attention（反复读写 HBM）</button>
+        <button class="btn sm" id="modeFlash">FlashAttention（片上 SRAM 分块）</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn primary sm" id="playBtn">▶ 演示分块过程</button>
+      </div>
+    </div>
+    <div class="ctrl-group" style="margin:0">
+      <div class="ctrl-label"><span>序列长度 N（Token 数）</span><b id="nVal">8192</b></div>
+      <input type="range" id="nSlider" min="1024" max="32768" step="1024" value="8192">
+    </div>
+    <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-top:12px">
+      <div class="kpi mse"><div class="k-lbl">标准 N×N 矩阵显存 (FP16/头)</div><div class="k-val" id="stdMem">128 MB</div></div>
+      <div class="kpi ce"><div class="k-lbl">FlashAttention 额外显存 O(N)</div><div class="k-val" id="flashMem">1.0 MB</div></div>
+      <div class="kpi"><div class="k-lbl">显存压缩倍数</div><div class="k-val" style="color:#58a6ff" id="ratioVal">128×</div></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <svg id="faSvg" class="diagram" viewBox="0 0 760 260"></svg>
+    <div id="faStatus" style="margin-top:10px;padding:10px;border-radius:8px;background:var(--card2);border:1px solid var(--line);font-size:.85rem"></div>
+  </div>
+
+  <div class="explain-grid">
+    <div class="panel">
+      <h3 style="margin:0 0 6px;font-size:.98rem">1 分钟看懂</h3>
+      <p style="margin:0;font-size:.85rem;color:var(--muted)">
+        • GPU 里有两种内存：<b>HBM（大容量显存，但慢）</b> 和 <b>SRAM（芯片内缓存，极快但小）</b>。<br>
+        • 标准做法算完 <code>S = QKᵀ</code> 写回 HBM，Softmax 再读回来算再写回——大部分时间都在堵车搬数据。<br>
+        • FlashAttention 把 Q/K/V 切成小块搬进 SRAM，利用 <b>Online Softmax</b> 边算边更新最大值与归一化结果，一步直接写出最终 O，省掉整个 N×N 中间矩阵。
+      </p>
+    </div>
+    <div class="panel">
+      <h3 style="margin:0 0 6px;font-size:.98rem">常见误区</h3>
+      <p style="margin:0;font-size:.85rem;color:var(--muted)">
+        很多人误以为 FlashAttention 是某种“近似剪枝”。<b>错！</b>它的数学输出与标准 Attention 完全精确等价，纯粹是 IO 感知的工程奇迹。
+      </p>
+    </div>
+  </div>
+
+  <footer>
+    <a href="sampling.html">← 上一个：S8 解码采样</a> · <a href="lora.html">下一个：S10 LoRA 低秩分解 →</a>
+  </footer>
+</main>
+
+<script>
+let mode = "std";
+let step = 0;
+let timer = null;
+
+function updateMetrics() {
+  const N = +document.getElementById("nSlider").value;
+  document.getElementById("nVal").textContent = N.toLocaleString();
+  const stdMB = (N * N * 2) / (1024 * 1024); // FP16 bytes per head
+  const flashMB = (N * 64 * 2) / (1024 * 1024); // O(N) block
+  document.getElementById("stdMem").textContent = stdMB >= 1024 ? (stdMB/1024).toFixed(2) + " GB" : stdMB.toFixed(0) + " MB";
+  document.getElementById("flashMem").textContent = flashMB.toFixed(1) + " MB";
+  document.getElementById("ratioVal").textContent = Math.round(stdMB / flashMB) + "×";
+}
+
+function draw() {
+  const svg = document.getElementById("faSvg");
+  const activeTile = step % 4;
+
+  if (mode === "std") {
+    let tiles = "";
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        tiles += `<rect x="${280 + c*44}" y="${60 + r*36}" width="38" height="30" rx="4" fill="rgba(248,81,73,${r===activeTile?0.55:0.18})" stroke="#f85149"/>`;
+      }
+    }
+    svg.innerHTML = `
+      <rect x="20" y="24" width="210" height="210" rx="10" fill="rgba(255,166,87,0.08)" stroke="#ffa657" stroke-width="2"/>
+      <text x="125" y="46" text-anchor="middle" fill="#ffa657" font-size="12" font-weight="700">慢速 HBM 显存</text>
+      <rect x="46" y="70" width="158" height="32" rx="6" fill="#161b22" stroke="#58a6ff"/>
+      <text x="125" y="90" text-anchor="middle" fill="#e6edf3" font-size="11.5">Q, K, V 矩阵</text>
+      <rect x="46" y="130" width="158" height="72" rx="6" fill="rgba(248,81,73,0.18)" stroke="#f85149" stroke-dasharray="4,3"/>
+      <text x="125" y="162" text-anchor="middle" fill="#f85149" font-size="11.5" font-weight="700">完整 N×N 中间矩阵</text>
+      <text x="125" y="182" text-anchor="middle" fill="#8b949e" font-size="10">读写来回堵车！</text>
+
+      <rect x="260" y="24" width="220" height="210" rx="10" fill="#161b22" stroke="#30363d" stroke-width="1.5"/>
+      <text x="370" y="46" text-anchor="middle" fill="#c9d1d9" font-size="12" font-weight="700">反复落盘的 S = QKᵀ 矩阵</text>
+      ${tiles}
+      <text x="370" y="220" text-anchor="middle" fill="#f85149" font-size="10.5">每一步都回写 HBM → 再读回 SRAM</text>
+
+      <rect x="520" y="70" width="210" height="120" rx="10" fill="rgba(126,231,135,0.08)" stroke="#7ee787"/>
+      <text x="625" y="102" text-anchor="middle" fill="#7ee787" font-size="12" font-weight="700">最终输出 O</text>
+      <text x="625" y="130" text-anchor="middle" fill="#8b949e" font-size="11">HBM 搬运次数：极高</text>
+      <text x="625" y="152" text-anchor="middle" fill="#f85149" font-size="11">显存复杂度：O(N²)</text>
+    `;
+    document.getElementById("faStatus").innerHTML =
+      `标准 Attention（第 ${activeTile+1} 阶段）：必须把 <code>S = QKᵀ</code>、<code>P = softmax(S)</code> 全部写回慢速 HBM，N 翻倍显存翻 <b>4 倍</b>！`;
+  } else {
+    let tiles = "";
+    for (let i = 0; i < 4; i++) {
+      const on = i === activeTile;
+      tiles += `<rect x="${305 + i*34}" y="92" width="28" height="44" rx="4" fill="${on ? 'rgba(126,231,135,0.55)' : 'rgba(88,166,255,0.18)'}" stroke="${on ? '#7ee787' : '#58a6ff'}" stroke-width="${on?2:1}"/>`;
+    }
+    svg.innerHTML = `
+      <rect x="20" y="24" width="200" height="210" rx="10" fill="rgba(255,166,87,0.08)" stroke="#ffa657" stroke-width="2"/>
+      <text x="120" y="46" text-anchor="middle" fill="#ffa657" font-size="12" font-weight="700">HBM 显存 (只读一次)</text>
+      <rect x="40" y="76" width="160" height="34" rx="6" fill="#161b22" stroke="#58a6ff"/>
+      <text x="120" y="97" text-anchor="middle" fill="#e6edf3" font-size="11.5">小块 Q_i, K_${activeTile+1}, V_${activeTile+1}</text>
+      <text x="120" y="155" text-anchor="middle" fill="#7ee787" font-size="11">❌ 不保存 N×N 矩阵！</text>
+      <text x="120" y="178" text-anchor="middle" fill="#8b949e" font-size="10">显存仅 O(N)</text>
+
+      <rect x="260" y="24" width="230" height="210" rx="10" fill="rgba(126,231,135,0.08)" stroke="#7ee787" stroke-width="2.2"/>
+      <text x="375" y="46" text-anchor="middle" fill="#7ee787" font-size="12" font-weight="700">高速片上 SRAM（分块流水）</text>
+      <text x="375" y="78" text-anchor="middle" fill="#c9d1d9" font-size="11">正在处理第 ${activeTile+1} / 4 个分块</text>
+      ${tiles}
+      <text x="375" y="168" text-anchor="middle" fill="#e3b341" font-size="11" font-family="monospace">Online Softmax 重缩放</text>
+      <text x="375" y="190" text-anchor="middle" fill="#8b949e" font-size="10">边算边更新 running max &amp; sum</text>
+
+      <rect x="530" y="70" width="205" height="120" rx="10" fill="rgba(126,231,135,0.12)" stroke="#7ee787"/>
+      <text x="632" y="102" text-anchor="middle" fill="#7ee787" font-size="12" font-weight="700">一步写出最终 O</text>
+      <text x="632" y="130" text-anchor="middle" fill="#c9d1d9" font-size="11">数学结果：100% 等价</text>
+      <text x="632" y="152" text-anchor="middle" fill="#7ee787" font-size="11">显存复杂度：O(N)</text>
+    `;
+    document.getElementById("faStatus").innerHTML =
+      `FlashAttention（分块 ${activeTile+1}/4）：只在极快的 SRAM 内计算小块注意力并实时重缩放 <code>Online Softmax</code>，全程不把 N×N 矩阵写回 HBM！`;
+  }
+}
+
+document.getElementById("modeStd").addEventListener("click", () => {
+  mode = "std";
+  document.getElementById("modeStd").classList.add("active");
+  document.getElementById("modeFlash").classList.remove("active");
+  draw();
+});
+document.getElementById("modeFlash").addEventListener("click", () => {
+  mode = "flash";
+  document.getElementById("modeFlash").classList.add("active");
+  document.getElementById("modeStd").classList.remove("active");
+  draw();
+});
+document.getElementById("playBtn").addEventListener("click", () => {
+  if (timer) { clearInterval(timer); timer = null; document.getElementById("playBtn").textContent = "▶ 演示分块过程"; return; }
+  document.getElementById("playBtn").textContent = "⏸ 暂停";
+  timer = setInterval(() => { step++; draw(); }, 750);
+});
+document.getElementById("nSlider").addEventListener("input", updateMetrics);
+updateMetrics();
+draw();
+</script>
+</body>
+</html>

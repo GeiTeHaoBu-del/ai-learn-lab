@@ -1117,13 +1117,37 @@ render();
 
 // Inject interactive lab buttons onto mapped concepts
 const LAB_MAP = {
+  c02: ['S3 矩阵 Shape', 'labs/matrix-shape.html'],
+  c04: ['S4 残差与梯度', 'labs/residual-grad.html'],
   c07: ['S2 交叉熵实验', 'labs/mse-vs-ce.html'],
   c08: ['S2 交叉熵实验', 'labs/mse-vs-ce.html'],
   c14: ['S2 交叉熵实验', 'labs/mse-vs-ce.html'],
   c25: ['S1 MLP 实验', 'labs/mlp-backprop.html'],
   c26: ['S1 MLP 实验', 'labs/mlp-backprop.html'],
-  c27: ['S1 MLP 实验', 'labs/mlp-backprop.html'],
+  c27: ['S1 MLP / S3 Shape', 'labs/mlp-backprop.html'],
   c28: ['S1 MLP 实验', 'labs/mlp-backprop.html'],
+  c30: ['S4 残差与梯度', 'labs/residual-grad.html'],
+  c31: ['S4 残差与梯度', 'labs/residual-grad.html'],
+  c32: ['S5 归一化对比', 'labs/norm-compare.html'],
+  c46: ['S7 RoPE 旋转', 'labs/rope.html'],
+  c47: ['S7 RoPE 旋转', 'labs/rope.html'],
+  c48: ['S6 QKV 注意力', 'labs/attention-qkv.html'],
+  c49: ['S6 QKV 注意力', 'labs/attention-qkv.html'],
+  c50: ['S6 QKV 注意力', 'labs/attention-qkv.html'],
+  c51: ['S6 QKV 注意力', 'labs/attention-qkv.html'],
+  c56: ['S9 FlashAttention', 'labs/flash-attention.html'],
+  c62: ['S8 解码采样', 'labs/sampling.html'],
+  c75: ['S10 LoRA 分解', 'labs/lora.html'],
+  c97: ['S11 JEPA 实验', 'labs/jepa.html'],
+  c98: ['S11 JEPA 实验', 'labs/jepa.html'],
+  c99: ['S11 JEPA 实验', 'labs/jepa.html'],
+  c100: ['S11 JEPA 实验', 'labs/jepa.html'],
+  c101: ['S11 JEPA 实验', 'labs/jepa.html'],
+  c102: ['S11 JEPA 实验', 'labs/jepa.html'],
+  c103: ['S12 RSI 闭环', 'labs/rsi.html'],
+  c104: ['S12 RSI 闭环', 'labs/rsi.html'],
+  c105: ['S12 RSI 闭环', 'labs/rsi.html'],
+  c106: ['S12 RSI 闭环', 'labs/rsi.html'],
 };
 const _origRender = render;
 render = function() {

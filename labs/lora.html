@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>S10 · LoRA 低秩分解参数与显存对比</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<nav class="site-nav">
+  <div class="nav-inner">
+    <a class="brand" href="../index.html"><span class="brand-dot"></span>AI 学习工作台</a>
+    <div class="nav-links">
+      <a href="../index.html">首页</a>
+      <a href="../depth-axis.html">概念深度轴</a>
+      <a href="../timeline.html">技术时间轴</a>
+      <a class="active" href="lora.html">S10 LoRA</a>
+    </div>
+  </div>
+</nav>
+
+<main class="wrap">
+  <section class="hero">
+    <div class="btn-row" style="margin-bottom:6px">
+      <span class="badge s1">S10 · 高效微调</span>
+      <span class="badge">对应概念：c75</span>
+    </div>
+    <h1>LoRA 低秩分解（为什么参数量骤降上百倍）</h1>
+    <p>冻结原矩阵 <code>W (d×d)</code>，旁边只挂两个小瘦条矩阵 <code>B (d×r)</code> 和 <code>A (r×d)</code>。拖动维度 <code>d</code> 和秩 <code>r</code>，亲眼看可训练参数省了多少倍！</p>
+  </section>
+
+  <div class="panel" style="margin-bottom:14px">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
+      <div class="ctrl-group" style="margin:0">
+        <div class="ctrl-label"><span>模型隐藏维度 d</span><b id="dVal">4096</b></div>
+        <input type="range" id="dSlider" min="512" max="8192" step="512" value="4096">
+      </div>
+      <div class="ctrl-group" style="margin:0">
+        <div class="ctrl-label"><span>LoRA 秩 r（rank）</span><b id="rVal">16</b></div>
+        <input type="range" id="rSlider" min="2" max="128" step="2" value="16">
+      </div>
+    </div>
+    <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-top:12px">
+      <div class="kpi mse"><div class="k-lbl">全量微调参数 (d × d)</div><div class="k-val" id="fullP">16.78 M</div></div>
+      <div class="kpi ce"><div class="k-lbl">LoRA 参数 (2 × d × r)</div><div class="k-val" id="loraP">0.13 M</div></div>
+      <div class="kpi"><div class="k-lbl">参数压缩比</div><div class="k-val" style="color:#58a6ff" id="savePct">省 99.22%</div></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <svg id="loraSvg" class="diagram" viewBox="0 0 760 250"></svg>
+  </div>
+
+  <div class="explain-grid">
+    <div class="panel">
+      <h3 style="margin:0 0 6px;font-size:.98rem">1 分钟看懂</h3>
+      <p style="margin:0;font-size:.85rem;color:var(--muted)">
+        • 全量微调要更新整张大矩阵 <code>W</code>（还要存同样大小的梯度和 AdamW 动量状态）。<br>
+        • LoRA 把 <code>W</code> 冻住，只学低秩增量 <code>ΔW = B · A</code>。训练结束还能直接把 <code>B·A</code> 加回 <code>W</code>，<b>推理零额外延迟</b>！<br>
+        • <b>QLoRA</b> = 再把冻结的底座 <code>W</code> 压成 4-bit (NF4)，单卡就能微调 65B/70B。
+      </p>
+    </div>
+    <div class="panel">
+      <h3 style="margin:0 0 6px;font-size:.98rem">实践建议</h3>
+      <p style="margin:0;font-size:.85rem;color:var(--muted)">
+        常见起步配置：<code>r = 16</code> 或 <code>32</code>，<code>target_modules = "all-linear"</code>（不只挂 Q/V，同时挂进 FFN 效果明显更稳）。
+      </p>
+    </div>
+  </div>
+
+  <footer>
+    <a href="flash-attention.html">← 上一个：S9 FlashAttention</a> · <a href="jepa.html">下一个：S11 JEPA 世界模型 →</a>
+  </footer>
+</main>
+
+<script>
+const el = id => document.getElementById(id);
+function render() {
+  const d = +el("dSlider").value;
+  const r = +el("rSlider").value;
+  el("dVal").textContent = d;
+  el("rVal").textContent = r;
+
+  const full = d * d;
+  const lora = 2 * d * r;
+  const pct = ((1 - lora / full) * 100).toFixed(2);
+  el("fullP").textContent = (full / 1e6).toFixed(2) + " M";
+  el("loraP").textContent = (lora / 1e6).toFixed(3) + " M";
+  el("savePct").textContent = `省 ${pct}%`;
+
+  const wSize = 150;
+  const rThin = Math.max(12, Math.min(48, (r / 128) * 56));
+  el("loraSvg").innerHTML = `
+    <rect x="60" y="50" width="${wSize}" height="${wSize}" rx="8" fill="rgba(139,148,158,0.16)" stroke="#8b949e" stroke-width="2" stroke-dasharray="5,3"/>
+    <text x="${60+wSize/2}" y="122" text-anchor="middle" fill="#c9d1d9" font-size="14" font-weight="700">W (冻结 ❄)</text>
+    <text x="${60+wSize/2}" y="144" text-anchor="middle" fill="#8b949e" font-size="11.5" font-family="monospace">${d} × ${d}</text>
+    <text x="${60+wSize/2}" y="222" text-anchor="middle" fill="#8b949e" font-size="11">原底座参数不更新</text>
+
+    <text x="260" y="132" text-anchor="middle" fill="#e6edf3" font-size="26" font-weight="700">+</text>
+
+    <rect x="315" y="50" width="${rThin}" height="${wSize}" rx="6" fill="rgba(126,231,135,0.28)" stroke="#7ee787" stroke-width="2"/>
+    <text x="${315+rThin/2}" y="222" text-anchor="middle" fill="#7ee787" font-size="11" font-family="monospace">B: ${d}×${r}</text>
+
+    <text x="${315+rThin+24}" y="132" text-anchor="middle" fill="#e6edf3" font-size="20" font-weight="700">×</text>
+
+    <rect x="${315+rThin+48}" y="${125-rThin/2}" width="${wSize}" height="${rThin}" rx="6" fill="rgba(88,166,255,0.28)" stroke="#58a6ff" stroke-width="2"/>
+    <text x="${315+rThin+48+wSize/2}" y="222" text-anchor="middle" fill="#58a6ff" font-size="11" font-family="monospace">A: ${r}×${d}</text>
+
+    <rect x="590" y="75" width="145" height="100" rx="8" fill="rgba(227,179,65,0.1)" stroke="#e3b341"/>
+    <text x="662" y="108" text-anchor="middle" fill="#e3b341" font-size="12" font-weight="700">ΔW = B · A</text>
+    <text x="662" y="132" text-anchor="middle" fill="#c9d1d9" font-size="11">仅训两个瘦条</text>
+    <text x="662" y="152" text-anchor="middle" fill="#7ee787" font-size="11">倍数省 ${Math.round(full/lora)}×</text>
+  `;
+}
+
+el("dSlider").addEventListener("input", render);
+el("rSlider").addEventListener("input", render);
+render();
+</script>
+</body>
+</html>

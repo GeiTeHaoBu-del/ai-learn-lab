@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>S4 · 残差连接与梯度消失 / 爆炸</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<nav class="site-nav">
+  <div class="nav-inner">
+    <a class="brand" href="../index.html"><span class="brand-dot"></span>AI 学习工作台</a>
+    <div class="nav-links">
+      <a href="../index.html">首页</a>
+      <a href="../depth-axis.html">概念深度轴</a>
+      <a href="../timeline.html">技术时间轴</a>
+      <a class="active" href="residual-grad.html">S4 残差梯度</a>
+    </div>
+  </div>
+</nav>
+
+<main class="wrap">
+  <section class="hero">
+    <div class="btn-row" style="margin-bottom:6px">
+      <span class="badge s1">S4 · Transformer 专区</span>
+      <span class="badge">对应概念：c04 / c30 / c31</span>
+    </div>
+    <h1>残差连接与梯度消失 / 爆炸</h1>
+    <p>直观对比「普通链式连乘」与「加了 <code>y = x + F(x)</code> 残差连接」时，反向传回每一层的梯度强度。</p>
+  </section>
+
+  <div class="panel" style="margin-bottom:14px">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
+      <div class="ctrl-group" style="margin:0">
+        <div class="ctrl-label"><span>网络层数 L</span><b id="lVal">20 层</b></div>
+        <input type="range" id="lSlider" min="4" max="50" value="20">
+      </div>
+      <div class="ctrl-group" style="margin:0">
+        <div class="ctrl-label"><span>每层平均局部导数 |F'(x)|</span><b id="gVal">0.70</b></div>
+        <input type="range" id="gSlider" min="0.2" max="1.4" step="0.05" value="0.70">
+      </div>
+    </div>
+    <div class="btn-row" style="margin-top:10px">
+      <button class="btn sm active" id="pVanish">梯度消失场景 (0.70)</button>
+      <button class="btn sm" id="pSigmoid">Sigmoid 惨案 (0.25)</button>
+      <button class="btn sm" id="pExplode">梯度爆炸场景 (1.20)</button>
+    </div>
+    <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));margin-top:12px">
+      <div class="kpi mse"><div class="k-lbl">普通网络传到第 1 层梯度</div><div class="k-val" id="plainG">0.0008</div></div>
+      <div class="kpi ce"><div class="k-lbl">残差网络保底直通梯度</div><div class="k-val" id="resG">1.0000+</div></div>
+    </div>
+  </div>
+
+  <div class="lab-grid">
+    <div class="panel">
+      <b style="font-size:.93rem;display:block;margin-bottom:6px">普通深网：各层梯度（连乘 |F'|^(L−i)）</b>
+      <canvas id="plainCanvas" width="480" height="240"></canvas>
+    </div>
+    <div class="panel">
+      <b style="font-size:.93rem;display:block;margin-bottom:6px">残差深网 (y = x + F(x))：各层梯度（含直通高速路 +1）</b>
+      <canvas id="resCanvas" width="480" height="240"></canvas>
+    </div>
+  </div>
+
+  <div class="explain-grid">
+    <div class="panel">
+      <h3 style="margin:0 0 6px;font-size:.98rem">1 分钟看懂</h3>
+      <p style="margin:0;font-size:.85rem;color:var(--muted)">
+        • 普通网络求导是 <code>Π F'(x)</code>：就算每层只有 <code>0.7</code>，乘 20 层就剩 <code>0.0008</code>，浅层彻底学不动。<br>
+        • 残差网络 <code>y = x + F(x)</code> 求导变成 <code><b>1</b> + F'(x)</code>：括号里的 <code>1</code> 让梯度可以顺着主干直达第 1 层，不被连乘吃掉。
+      </p>
+    </div>
+    <div class="panel">
+      <h3 style="margin:0 0 6px;font-size:.98rem">动手试一试</h3>
+      <p style="margin:0;font-size:.85rem;color:var(--muted)">
+        1. 点「<b>Sigmoid 惨案 (0.25)</b>」，把层数拉到 30，看普通网络第 1 层梯度直接变 <code>0</code>。<br>
+        2. 点「<b>梯度爆炸场景 (1.20)</b>」，看普通连乘如何瞬间冲破天花板（这就是为什么训练脚本都要加 <code>clip_grad_norm_</code>）。
+      </p>
+    </div>
+    <div class="panel">
+      <h3 style="margin:0 0 6px;font-size:.98rem">1 道检查题</h3>
+      <p style="margin:0 0 8px;font-size:.85rem;color:#e6edf3">
+        Transformer 里每个 <code>Add & Norm</code> 框的 <code>Add</code> 指的是什么？如果去掉它只留 FFN 和 Attention，叠 96 层会怎样？
+      </p>
+      <button class="btn sm" id="quizBtn">显示 / 隐藏答案</button>
+      <div class="quiz-ans" id="quizAns">
+        <code>Add</code> 就是残差相加 <code>x + Sublayer(x)</code>。去掉它叠 96 层会严重梯度消失/退化，深层大模型根本训练不动。
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <a href="matrix-shape.html">← 上一个：S3 矩阵 Shape</a> · <a href="norm-compare.html">下一个：S5 LayerNorm vs BatchNorm →</a>
+  </footer>
+</main>
+
+<script>
+const el = id => document.getElementById(id);
+
+function drawBars(canvasId, values, color, cap, title) {
+  const c = el(canvasId);
+  const ctx = c.getContext("2d");
+  const w = c.width, h = c.height;
+  ctx.clearRect(0, 0, w, h);
+
+  const padL = 36, padR = 12, padT = 20, padB = 26;
+  const pw = w - padL - padR, ph = h - padT - padB;
+  ctx.strokeStyle = "#30363d";
+  ctx.beginPath();
+  ctx.moveTo(padL, padT); ctx.lineTo(padL, h - padB); ctx.lineTo(w - padR, h - padB);
+  ctx.stroke();
+
+  const bw = Math.max(2, pw / values.length - 2);
+  values.forEach((v, i) => {
+    const clamped = Math.min(cap, v);
+    const bh = (clamped / cap) * ph;
+    const x = padL + i * (pw / values.length) + 1;
+    const y = h - padB - bh;
+    ctx.fillStyle = v > cap * 0.99 ? "#f85149" : color;
+    ctx.fillRect(x, y, bw, Math.max(1, bh));
+  });
+
+  ctx.fillStyle = "#8b949e";
+  ctx.font = "10.5px monospace";
+  ctx.fillText("第 1 层 (最浅)", padL, h - 8);
+  ctx.textAlign = "right";
+  ctx.fillText(`第 ${values.length} 层 (输出端)`, w - padR, h - 8);
+  ctx.fillText(cap.toFixed(1), padL - 4, padT + 4);
+  ctx.fillText("0", padL - 4, h - padB + 3);
+  ctx.textAlign = "left";
+  ctx.fillText(title, padL + 8, padT + 4);
+}
+
+function render() {
+  const L = +el("lSlider").value;
+  const g = +el("gSlider").value;
+  el("lVal").textContent = `${L} 层`;
+  el("gVal").textContent = g.toFixed(2);
+
+  const plain = [];
+  const res = [];
+  for (let layer = 1; layer <= L; layer++) {
+    const depthFromOut = L - layer;
+    plain.push(Math.pow(g, depthFromOut));
+    // Residual highway: gradient is 1 (direct) + dampened F' path (scaled by 0.12 in practice / Pre-Norm)
+    res.push(1.0 + Math.min(3.5, Math.pow(1 + g * 0.06, depthFromOut) - 1));
+  }
+
+  const firstPlain = plain[0];
+  el("plainG").textContent = firstPlain > 9999 ? firstPlain.toExponential(2) : (firstPlain < 0.0001 ? firstPlain.toExponential(2) : firstPlain.toFixed(4));
+  el("resG").textContent = res[0].toFixed(3);
+
+  const plainCap = Math.max(1.2, g > 1 ? 5.0 : 1.0);
+  drawBars("plainCanvas", plain, "#ffa657", plainCap, g > 1 ? "红柱=超过 5.0 发生爆炸" : "越靠左梯度越归零");
+  drawBars("resCanvas", res, "#7ee787", 4.0, "直通 +1 保证每层都稳 ≥ 1.0");
+}
+
+el("lSlider").addEventListener("input", render);
+el("gSlider").addEventListener("input", render);
+el("pVanish").addEventListener("click", () => { el("gSlider").value = 0.70; render(); });
+el("pSigmoid").addEventListener("click", () => { el("gSlider").value = 0.25; render(); });
+el("pExplode").addEventListener("click", () => { el("gSlider").value = 1.20; render(); });
+el("quizBtn").addEventListener("click", () => el("quizAns").classList.toggle("show"));
+render();
+</script>
+</body>
+</html>

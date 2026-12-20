@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>S6 · Self-Attention（Q/K/V、√d_k、Causal Mask）</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<nav class="site-nav">
+  <div class="nav-inner">
+    <a class="brand" href="../index.html"><span class="brand-dot"></span>AI 学习工作台</a>
+    <div class="nav-links">
+      <a href="../index.html">首页</a>
+      <a href="../depth-axis.html">概念深度轴</a>
+      <a href="../timeline.html">技术时间轴</a>
+      <a class="active" href="attention-qkv.html">S6 注意力</a>
+    </div>
+  </div>
+</nav>
+
+<main class="wrap">
+  <section class="hero">
+    <div class="btn-row" style="margin-bottom:6px">
+      <span class="badge s1">S6 · Transformer 终极核心</span>
+      <span class="badge">对应概念：c48 / c49 / c50 / c51</span>
+    </div>
+    <h1>Self-Attention（Q/K/V、缩放 √d_k 与 Mask）</h1>
+    <p>点击句子里的任意词作为 <b>Query（问）</b>，开关 <b>Causal Mask（因果掩码）</b>，拖动 <b>维度 d_k</b> 看 Softmax 怎么饱和，亲眼看见词与词之间的注意力矩阵怎么算出来。</p>
+  </section>
+
+  <div class="panel" style="margin-bottom:14px">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+      <div class="btn-row" id="wordBtns"></div>
+      <div class="btn-row">
+        <button class="btn sm active" id="maskBtn">Causal Mask：开 (Decoder)</button>
+        <button class="btn sm active" id="scaleBtn">除以 √d_k：开</button>
+      </div>
+    </div>
+    <div class="ctrl-group" style="margin:0">
+      <div class="ctrl-label"><span>模拟维度 d_k（越大点积方差越大）</span><b id="dkVal">64（√d_k = 8.0）</b></div>
+      <input type="range" id="dkSlider" min="4" max="256" step="4" value="64">
+    </div>
+  </div>
+
+  <div class="lab-grid">
+    <div class="panel">
+      <b style="font-size:.93rem;display:block;margin-bottom:8px">注意力分配权重图（选中词 → 所有词）</b>
+      <svg id="attArcSvg" class="diagram" viewBox="0 0 560 190"></svg>
+      <div id="attExplain" style="margin-top:10px;padding:10px;border-radius:8px;background:var(--card2);border:1px solid var(--line);font-size:.84rem"></div>
+    </div>
+    <div class="panel">
+      <b style="font-size:.93rem;display:block;margin-bottom:8px">完整 N×N 注意力矩阵（右上角被 Mask 置 0）</b>
+      <svg id="matSvg" class="diagram" viewBox="0 0 420 300"></svg>
+    </div>
+  </div>
+
+  <div class="explain-grid">
+    <div class="panel">
+      <h3 style="margin:0 0 6px;font-size:.98rem">1 分钟看懂</h3>
+      <p style="margin:0;font-size:.85rem;color:var(--muted)">
+        • <b>Q·Kᵀ</b>：用当前词的查询向量 Q，去跟所有词的索引向量 K 算点积相似度。<br>
+        • <b>÷ √d_k</b>：维度越大点积越大，直接进 Softmax 会变成非 0 即 1（梯度几乎归零）。除以 <code>√d_k</code> 把分数拉回温和区间。<br>
+        • <b>Causal Mask</b>：在 Softmax <b>前</b>把未来词填 <code>−∞</code>，过 Softmax 后精确变 <code>0</code>，防止偷看答案。
+      </p>
+    </div>
+    <div class="panel">
+      <h3 style="margin:0 0 6px;font-size:.98rem">动手试一试</h3>
+      <p style="margin:0;font-size:.85rem;color:var(--muted)">
+        1. 点击句子里的「<b>它</b>」，看它把最高注意力分给了「<b>苹果</b>」。<br>
+        2. 把「<b>除以 √d_k</b>」关掉，并把 <code>d_k</code> 拉到 <code>256</code>，看 Softmax 瞬间塌成 <code>1.00 / 0.00</code>（梯度消失！）。<br>
+        3. 切换 <b>Causal Mask</b> 开关，观察矩阵右上角如何从有权重变为 <code>0</code>。
+      </p>
+    </div>
+    <div class="panel">
+      <h3 style="margin:0 0 6px;font-size:.98rem">1 道检查题</h3>
+      <p style="margin:0 0 8px;font-size:.85rem;color:#e6edf3">
+        Causal Mask 的 <code>−∞</code> 必须填在 Softmax <b>之前</b>还是<b>之后</b>？为什么？
+      </p>
+      <button class="btn sm" id="quizBtn">显示 / 隐藏答案</button>
+      <div class="quiz-ans" id="quizAns">
+        必须在 Softmax <b>之前</b>！因为 <code>e^(−∞) = 0</code>，Softmax 会自动把剩下可见词的权重重新归一化到总和为 1；如果在之后置 0，权重总和就不等于 1 了。
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <a href="norm-compare.html">← 上一个：S5 归一化</a> · <a href="rope.html">下一个：S7 RoPE 旋转位置编码 →</a>
+  </footer>
+</main>
+
+<script>
+const WORDS = ["小猫", "吃了", "苹果", "因为", "它", "很甜"];
+// Intuitive semantic base scores (scaled by sqrt(d_k)/8 when unscaled to demonstrate saturation)
+const BASE_SCORES = [
+  [ 1.6,  0.4,  0.5, -0.2,  0.8,  0.1], // 小猫
+  [ 1.4,  1.2,  1.5, -0.1,  0.3,  0.2], // 吃了
+  [ 0.5,  0.9,  1.7,  0.0,  0.6,  1.1], // 苹果
+  [ 0.3,  0.6,  0.7,  1.0,  0.2,  0.4], // 因为
+  [ 0.8,  0.2,  2.4,  0.3,  0.9,  0.7], // 它 -> strongly attends to 苹果!
+  [ 0.3,  0.4,  2.0,  0.5,  1.6,  1.0], // 很甜 -> attends to 苹果 & 它
+];
+
+let selWord = 4; // "它"
+let useMask = true;
+let useScale = true;
+let dk = 64;
+
+function softmaxRow(raw, rowIdx) {
+  const factor = useScale ? 1.0 : Math.sqrt(dk) / 2.2;
+  const masked = raw.map((v, j) => (useMask && j > rowIdx) ? -1e9 : v * factor);
+  const mx = Math.max(...masked);
+  const exps = masked.map(v => (v < -1e8 ? 0 : Math.exp(v - mx)));
+  const sum = exps.reduce((a,b)=>a+b,0) || 1;
+  return exps.map(e => e / sum);
+}
+
+function render() {
+  document.getElementById("dkVal").textContent = `${dk}（√d_k = ${Math.sqrt(dk).toFixed(1)}）`;
+  document.querySelectorAll("#wordBtns button").forEach((b,i) => b.classList.toggle("active", i === selWord));
+  document.getElementById("maskBtn").textContent = useMask ? "Causal Mask：开 (Decoder)" : "Causal Mask：关 (Encoder)";
+  document.getElementById("maskBtn").classList.toggle("active", useMask);
+  document.getElementById("scaleBtn").textContent = useScale ? "除以 √d_k：开" : "除以 √d_k：关（看饱和!）";
+  document.getElementById("scaleBtn").classList.toggle("active", useScale);
+
+  const weights = softmaxRow(BASE_SCORES[selWord], selWord);
+
+  // Arc diagram
+  const arc = document.getElementById("attArcSvg");
+  let ah = "";
+  const xs = WORDS.map((_,i) => 56 + i * 88);
+  const yBase = 148;
+  for (let j = 0; j < WORDS.length; j++) {
+    const w = weights[j];
+    if (w < 0.005) continue;
+    const x1 = xs[selWord], x2 = xs[j];
+    const dist = Math.abs(x2 - x1);
+    const cy = j === selWord ? yBase - 55 : yBase - 28 - dist * 0.25;
+    const path = j === selWord
+      ? `M ${x1-8} ${yBase-20} Q ${x1} ${cy-28} ${x1+8} ${yBase-20}`
+      : `M ${x1} ${yBase-20} Q ${(x1+x2)/2} ${cy} ${x2} ${yBase-20}`;
+    ah += `<path d="${path}" fill="none" stroke="#58a6ff" stroke-opacity="${Math.min(1, 0.15 + w*1.4)}" stroke-width="${Math.max(1, w * 9)}"/>`;
+    if (w >= 0.08) {
+      const lx = j === selWord ? x1 : (x1+x2)/2;
+      const ly = j === selWord ? cy - 6 : (yBase - 20 + cy)/2 + 4;
+      ah += `<text x="${lx}" y="${ly}" text-anchor="middle" fill="#79c0ff" font-size="10.5" font-family="monospace">${(w*100).toFixed(0)}%</text>`;
+    }
+  }
+  WORDS.forEach((wd, i) => {
+    const isSel = i === selWord;
+    const maskedOut = useMask && i > selWord;
+    ah += `<rect x="${xs[i]-30}" y="${yBase-18}" width="60" height="32" rx="8" fill="${isSel?'rgba(227,179,65,0.22)':'#161b22'}" stroke="${isSel?'#e3b341':(maskedOut?'#30363d':'#58a6ff')}" stroke-width="${isSel?2.2:1.2}" ${maskedOut?'stroke-dasharray="4,3"':''}/>`;
+    ah += `<text x="${xs[i]}" y="${yBase+2}" text-anchor="middle" fill="${maskedOut?'#6e7681':'#e6edf3'}" font-size="13" font-weight="600">${wd}</text>`;
+  });
+  arc.innerHTML = ah;
+
+  // Explanation
+  const maxIdx = weights.indexOf(Math.max(...weights));
+  document.getElementById("attExplain").innerHTML =
+    `当前词「<b style="color:#e3b341">${WORDS[selWord]}</b>」把最高权重 <code>${(weights[maxIdx]*100).toFixed(1)}%</code> 分配给了「<b style="color:#7ee787">${WORDS[maxIdx]}</b>」。` +
+    (!useScale && dk >= 64 ? ` <span style="color:#f85149">⚠️ 未缩放导致 Softmax 严重尖锐饱和，其他词权重几乎归零！</span>` : "");
+
+  // Matrix heatmap
+  const mat = document.getElementById("matSvg");
+  let mh = "";
+  const sx = 64, sy = 44, cw = 54, ch = 38;
+  WORDS.forEach((wd, j) => {
+    mh += `<text x="${sx + j*cw + cw/2}" y="${sy - 10}" text-anchor="middle" fill="#8b949e" font-size="11">${wd}</text>`;
+  });
+  WORDS.forEach((wd, i) => {
+    const rowW = softmaxRow(BASE_SCORES[i], i);
+    mh += `<text x="${sx - 10}" y="${sy + i*ch + 23}" text-anchor="end" fill="${i===selWord?'#e3b341':'#c9d1d9'}" font-size="11" font-weight="${i===selWord?'700':'400'}">${wd}</text>`;
+    rowW.forEach((val, j) => {
+      const masked = useMask && j > i;
+      const alpha = masked ? 0 : Math.min(0.92, val * 1.15);
+      mh += `<rect x="${sx + j*cw + 2}" y="${sy + i*ch + 2}" width="${cw-4}" height="${ch-4}" rx="5" fill="${masked ? '#12161c' : `rgba(88,166,255,${alpha.toFixed(2)})`}" stroke="${i===selWord ? '#e3b341' : '#262c36'}" stroke-width="${i===selWord?1.4:0.8}"/>`;
+      mh += `<text x="${sx + j*cw + cw/2}" y="${sy + i*ch + 23}" text-anchor="middle" fill="${masked ? '#484f58' : (val > 0.45 ? '#0d1117' : '#e6edf3')}" font-size="10.5" font-family="monospace">${masked ? '−∞→0' : val.toFixed(2)}</text>`;
+    });
+  });
+  mat.innerHTML = mh;
+}
+
+const wb = document.getElementById("wordBtns");
+WORDS.forEach((wd, i) => {
+  const b = document.createElement("button");
+  b.className = "btn sm";
+  b.textContent = wd;
+  b.onclick = () => { selWord = i; render(); };
+  wb.appendChild(b);
+});
+
+document.getElementById("maskBtn").addEventListener("click", () => { useMask = !useMask; render(); });
+document.getElementById("scaleBtn").addEventListener("click", () => { useScale = !useScale; render(); });
+document.getElementById("dkSlider").addEventListener("input", e => { dk = +e.target.value; render(); });
+document.getElementById("quizBtn").addEventListener("click", () => document.getElementById("quizAns").classList.toggle("show"));
+render();
+</script>
+</body>
+</html>

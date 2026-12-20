@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>S11 · JEPA 双编码器与防表示坍缩</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<nav class="site-nav">
+  <div class="nav-inner">
+    <a class="brand" href="../index.html"><span class="brand-dot"></span>AI 学习工作台</a>
+    <div class="nav-links">
+      <a href="../index.html">首页</a>
+      <a href="../depth-axis.html">概念深度轴</a>
+      <a href="../timeline.html">技术时间轴</a>
+      <a class="active" href="jepa.html">S11 JEPA</a>
+    </div>
+  </div>
+</nav>
+
+<main class="wrap">
+  <section class="hero">
+    <div class="btn-row" style="margin-bottom:6px">
+      <span class="badge s1">S11 · 前沿世界模型</span>
+      <span class="badge">对应概念：c97–c102</span>
+    </div>
+    <h1>JEPA 双编码器与防表示坍缩（Stop-Grad / EMA）</h1>
+    <p>开关 <b>防坍缩机制（Stop-Grad + EMA + 方差正则）</b>，亲眼看看没有解码器的自监督世界模型在训练时，不同样本的隐向量怎么瞬间“偷懒塌成一个点”！</p>
+  </section>
+
+  <div class="panel" style="margin-bottom:14px">
+    <div class="btn-row" style="justify-content:space-between">
+      <div class="btn-row">
+        <button class="btn sm active" id="guardOnBtn">防坍缩（EMA + 方差正则）：开</button>
+        <button class="btn sm" id="guardOffBtn">关掉防坍缩（看表示坍缩!）</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn primary sm" id="trainBtn">▶ 模拟训练 60 步</button>
+        <button class="btn sm" id="resetBtn">重置</button>
+      </div>
+    </div>
+    <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-top:12px">
+      <div class="kpi"><div class="k-lbl">预测损失 ||ŝ_y − s_y||²</div><div class="k-val" id="predLoss">0.850</div></div>
+      <div class="kpi ce"><div class="k-lbl">表征离散度（方差 / 防坍缩指标）</div><div class="k-val" id="varVal">0.920</div></div>
+      <div class="kpi"><div class="k-lbl">状态诊断</div><div class="k-val" id="diagVal" style="color:#7ee787;font-size:.96rem">健康分离</div></div>
+    </div>
+  </div>
+
+  <div class="lab-grid">
+    <div class="panel">
+      <b style="font-size:.93rem;display:block;margin-bottom:8px">JEPA 架构流向（无像素解码器！）</b>
+      <svg id="jepaSvg" class="diagram" viewBox="0 0 540 270"></svg>
+    </div>
+    <div class="panel">
+      <b style="font-size:.93rem;display:block;margin-bottom:8px">隐空间表征分布（4 类不同物体的 Embedding）</b>
+      <canvas id="latentCanvas" width="380" height="270"></canvas>
+    </div>
+  </div>
+
+  <div class="explain-grid">
+    <div class="panel">
+      <h3 style="margin:0 0 6px;font-size:.98rem">1 分钟看懂</h3>
+      <p style="margin:0;font-size:.85rem;color:var(--muted)">
+        • <b>JEPA 核心</b>：不把算力浪费在还原树叶摇晃等无关像素上，而是直接在抽象 Embedding 空间预测目标块表征。<br>
+        • <b>为什么怕坍缩</b>：既然损失只是 <code>||ŝ_y − s_y||²</code>，编码器只要偷懒对任何图片都输出 <code>[0, 0, ...]</code>，损失瞬间变 0——但模型什么也没学到！
+      </p>
+    </div>
+    <div class="panel">
+      <h3 style="margin:0 0 6px;font-size:.98rem">动手试一试</h3>
+      <p style="margin:0;font-size:.85rem;color:var(--muted)">
+        1. 点「<b>关掉防坍缩</b>」再点「<b>▶ 模拟训练</b>」，看损失漂亮地降到 <code>0.000</code>，但右侧 4 种颜色的点全缩成了屏幕中央的<b>同一个废点</b>！<br>
+        2. 重新打开「<b>防坍缩</b>」再训练，看损失下降的同时，4 类物体表征依然保持清晰分离。
+      </p>
+    </div>
+  </div>
+
+  <footer>
+    <a href="lora.html">← 上一个：S10 LoRA</a> · <a href="rsi.html">下一个：S12 RSI 递归自改进 →</a>
+  </footer>
+</main>
+
+<script>
+let guardOn = true;
+let timer = null;
+let step = 0;
+let pts = [];
+const COLORS = ["#58a6ff", "#7ee787", "#ffa657", "#f778ba"];
+const LABELS = ["猫", "车", "杯子", "树"];
+
+function initPts() {
+  if (timer) { clearInterval(timer); timer = null; }
+  step = 0;
+  pts = [];
+  const anchors = [[-0.65,-0.55], [0.62,-0.50], [-0.55,0.60], [0.58,0.58]];
+  anchors.forEach(([ax,ay], c) => {
+    for (let i = 0; i < 6; i++) {
+      pts.push({
+        c,
+        x: ax + (Math.random()-0.5)*0.32,
+        y: ay + (Math.random()-0.5)*0.32,
+        tx: ax * 1.08,
+        ty: ay * 1.08,
+      });
+    }
+  });
+  render();
+}
+
+function renderSvg() {
+  document.getElementById("jepaSvg").innerHTML = `
+    <rect x="20" y="34" width="120" height="58" rx="8" fill="#161b22" stroke="#58a6ff" stroke-width="1.8"/>
+    <text x="80" y="59" text-anchor="middle" fill="#e6edf3" font-size="11.5" font-weight="700">已知上下文 x</text>
+    <text x="80" y="77" text-anchor="middle" fill="#8b949e" font-size="10">Context Encoder</text>
+
+    <line x1="140" y1="63" x2="195" y2="63" stroke="#58a6ff" stroke-width="2"/>
+    <rect x="195" y="34" width="130" height="58" rx="8" fill="rgba(227,179,65,0.14)" stroke="#e3b341" stroke-width="2"/>
+    <text x="260" y="59" text-anchor="middle" fill="#e3b341" font-size="11.5" font-weight="700">Predictor 预测器</text>
+    <text x="260" y="77" text-anchor="middle" fill="#8b949e" font-size="10">+ 目标位置 / 动作条件</text>
+
+    <line x1="325" y1="63" x2="395" y2="108" stroke="#e3b341" stroke-width="2"/>
+
+    <rect x="20" y="168" width="120" height="58" rx="8" fill="#161b22" stroke="${guardOn?'#7ee787':'#f85149'}" stroke-width="1.8" stroke-dasharray="${guardOn?'0':'4,3'}"/>
+    <text x="80" y="193" text-anchor="middle" fill="#e6edf3" font-size="11.5" font-weight="700">目标块 / 未来 y</text>
+    <text x="80" y="211" text-anchor="middle" fill="${guardOn?'#7ee787':'#f85149'}" font-size="10">${guardOn?'EMA Target Encoder':'普通可更新编码器'}</text>
+
+    <line x1="140" y1="197" x2="395" y2="146" stroke="${guardOn?'#7ee787':'#f85149'}" stroke-width="2"/>
+    ${guardOn ? `<rect x="186" y="182" width="128" height="24" rx="5" fill="#0d1117" stroke="#7ee787"/><text x="250" y="198" text-anchor="middle" fill="#7ee787" font-size="10.5" font-family="monospace">Stop-Gradient ❄</text>` : ''}
+
+    <rect x="395" y="96" width="125" height="62" rx="8" fill="rgba(126,231,135,0.1)" stroke="#7ee787" stroke-width="2"/>
+    <text x="457" y="122" text-anchor="middle" fill="#e6edf3" font-size="11.5" font-weight="700">隐空间对比</text>
+    <text x="457" y="142" text-anchor="middle" fill="#79c0ff" font-size="10.5" font-family="monospace">||ŝ_y − s_y||²</text>
+    <text x="457" y="246" text-anchor="middle" fill="${guardOn?'#7ee787':'#f85149'}" font-size="11.5" font-weight="700">${guardOn ? '✓ 含方差正则防坍缩，不还原像素' : '⚠️ 无防坍缩：双端一起塌向原点 (0,0)'}</text>
+  `;
+}
+
+function renderCanvas() {
+  const c = document.getElementById("latentCanvas");
+  const ctx = c.getContext("2d");
+  const w = c.width, h = c.height;
+  ctx.clearRect(0, 0, w, h);
+
+  ctx.strokeStyle = "#262c36";
+  ctx.beginPath();
+  ctx.moveTo(0, h/2); ctx.lineTo(w, h/2);
+  ctx.moveTo(w/2, 0); ctx.lineTo(w/2, h);
+  ctx.stroke();
+
+  let mx = 0, my = 0;
+  pts.forEach(p => { mx += p.x; my += p.y; });
+  mx /= pts.length; my /= pts.length;
+  let variance = 0;
+  pts.forEach(p => { variance += (p.x-mx)**2 + (p.y-my)**2; });
+  variance /= pts.length;
+
+  pts.forEach(p => {
+    const px = w/2 + p.x * (w * 0.42);
+    const py = h/2 - p.y * (h * 0.42);
+    ctx.beginPath();
+    ctx.arc(px, py, 6, 0, Math.PI * 2);
+    ctx.fillStyle = COLORS[p.c];
+    ctx.fill();
+  });
+
+  // Legend
+  LABELS.forEach((lbl, i) => {
+    ctx.fillStyle = COLORS[i];
+    ctx.font = "11px sans-serif";
+    ctx.fillText(`● ${lbl}`, 12 + i * 54, 18);
+  });
+
+  const predLoss = guardOn ? Math.max(0.08, 0.85 * Math.pow(0.955, step)) : Math.max(0.001, 0.85 * Math.pow(0.89, step));
+  document.getElementById("predLoss").textContent = predLoss.toFixed(3);
+  document.getElementById("varVal").textContent = variance.toFixed(3);
+  const diag = document.getElementById("diagVal");
+  if (variance < 0.08) {
+    diag.textContent = "已坍缩成废点！";
+    diag.style.color = "#f85149";
+  } else {
+    diag.textContent = "表征健康分离";
+    diag.style.color = "#7ee787";
+  }
+}
+
+function render() {
+  document.getElementById("guardOnBtn").classList.toggle("active", guardOn);
+  document.getElementById("guardOffBtn").classList.toggle("active", !guardOn);
+  renderSvg();
+  renderCanvas();
+}
+
+document.getElementById("guardOnBtn").addEventListener("click", () => { guardOn = true; initPts(); });
+document.getElementById("guardOffBtn").addEventListener("click", () => { guardOn = false; initPts(); });
+document.getElementById("resetBtn").addEventListener("click", initPts);
+document.getElementById("trainBtn").addEventListener("click", () => {
+  initPts();
+  timer = setInterval(() => {
+    if (step >= 60) { clearInterval(timer); timer = null; return; }
+    step++;
+    pts.forEach(p => {
+      if (guardOn) {
+        p.x += (p.tx - p.x) * 0.08 + (Math.random()-0.5)*0.01;
+        p.y += (p.ty - p.y) * 0.08 + (Math.random()-0.5)*0.01;
+      } else {
+        // Collapse everything to origin!
+        p.x *= 0.88;
+        p.y *= 0.88;
+      }
+    });
+    renderCanvas();
+  }, 55);
+});
+
+initPts();
+</script>
+</body>
+</html>

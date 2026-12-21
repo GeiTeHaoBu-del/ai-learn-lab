@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A4 · LSTM 门控记忆传送带</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<nav class="site-nav">
+  <div class="nav-inner">
+    <a class="brand" href="../index.html"><span class="brand-dot"></span>AI 学习工作台</a>
+    <div class="nav-links">
+      <a href="../index.html">首页</a>
+      <a href="../depth-axis.html">概念深度轴</a>
+      <a href="../timeline.html">技术时间轴</a>
+      <a class="active" href="lstm-gates.html">A4 LSTM</a>
+    </div>
+  </div>
+</nav>
+
+<main class="wrap">
+  <section class="hero">
+    <div class="btn-row" style="margin-bottom:6px">
+      <span class="badge info">A4 · 神经网络核心</span>
+      <span class="badge">对应概念：c39 / c40</span>
+    </div>
+    <h1>LSTM 门控记忆传送带（为什么能缓解长程遗忘）</h1>
+    <p>手动调节 <b>遗忘门 f</b>、<b>输入门 i</b> 和 <b>输出门 o</b>，亲眼看细胞状态 <code>C_t = f·C_{t-1} + i·C̃</code> 怎么像传送带一样保留长期记忆。</p>
+  </section>
+
+  <div class="panel" style="margin-bottom:14px">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px">
+      <div class="ctrl-group" style="margin:0">
+        <div class="ctrl-label"><span>遗忘门 f（保留旧记忆比例）</span><b id="fVal">0.90</b></div>
+        <input type="range" id="fSlider" min="0" max="1" step="0.05" value="0.90">
+      </div>
+      <div class="ctrl-group" style="margin:0">
+        <div class="ctrl-label"><span>输入门 i（写入新信息比例）</span><b id="iVal">0.20</b></div>
+        <input type="range" id="iSlider" min="0" max="1" step="0.05" value="0.20">
+      </div>
+      <div class="ctrl-group" style="margin:0">
+        <div class="ctrl-label"><span>输出门 o（暴露多少记忆）</span><b id="oVal">0.80</b></div>
+        <input type="range" id="oSlider" min="0" max="1" step="0.05" value="0.80">
+      </div>
+    </div>
+    <div class="btn-row" style="margin-top:10px">
+      <button class="btn sm active" id="pKeep">长程死记模式 (f=1, i=0)</button>
+      <button class="btn sm" id="pForget">切换话题清空 (f=0, i=1)</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <svg id="lstmSvg" class="diagram" viewBox="0 0 760 230"></svg>
+    <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-top:10px">
+      <div class="kpi"><div class="k-lbl">上一步记忆 C_{t-1}</div><div class="k-val">1.00</div></div>
+      <div class="kpi"><div class="k-lbl">新候选信息 C̃_t</div><div class="k-val" style="color:#58a6ff">0.80</div></div>
+      <div class="kpi ce"><div class="k-lbl">更新后记忆 C_t</div><div class="k-val" id="ctVal">1.06</div></div>
+      <div class="kpi"><div class="k-lbl">输出隐藏状态 h_t</div><div class="k-val" style="color:#ffa657" id="htVal">0.63</div></div>
+    </div>
+  </div>
+
+  <footer>
+    <a href="optimizers.html">← 上一个：A3 优化器峡谷赛跑</a> · <a href="../index.html">返回工作台首页 →</a>
+  </footer>
+</main>
+
+<script>
+const el = id => document.getElementById(id);
+function render() {
+  const f = +el("fSlider").value;
+  const i = +el("iSlider").value;
+  const o = +el("oSlider").value;
+  el("fVal").textContent = f.toFixed(2);
+  el("iVal").textContent = i.toFixed(2);
+  el("oVal").textContent = o.toFixed(2);
+
+  const cPrev = 1.0, cCand = 0.8;
+  const cNew = f * cPrev + i * cCand;
+  const hNew = o * Math.tanh(cNew);
+  el("ctVal").textContent = cNew.toFixed(2);
+  el("htVal").textContent = hNew.toFixed(2);
+
+  el("lstmSvg").innerHTML = `
+    <line x1="40" y1="68" x2="720" y2="68" stroke="#7ee787" stroke-width="${2 + f*4}"/>
+    <text x="60" y="54" fill="#7ee787" font-size="11.5" font-weight="700">细胞状态传送带 C_{t-1} = 1.00</text>
+    <text x="630" y="54" fill="#7ee787" font-size="12" font-weight="700">C_t = ${cNew.toFixed(2)}</text>
+
+    <circle cx="230" cy="68" r="22" fill="#161b22" stroke="#ffa657" stroke-width="2"/>
+    <text x="230" y="73" text-anchor="middle" fill="#ffa657" font-size="16" font-weight="700">×</text>
+    <rect x="175" y="138" width="110" height="44" rx="8" fill="rgba(255,166,87,0.14)" stroke="#ffa657"/>
+    <text x="230" y="164" text-anchor="middle" fill="#ffa657" font-size="11.5">遗忘门 f=${f.toFixed(2)}</text>
+    <line x1="230" y1="138" x2="230" y2="90" stroke="#ffa657" stroke-width="2"/>
+
+    <circle cx="410" cy="68" r="22" fill="#161b22" stroke="#58a6ff" stroke-width="2"/>
+    <text x="410" y="74" text-anchor="middle" fill="#58a6ff" font-size="18" font-weight="700">+</text>
+    <rect x="355" y="138" width="110" height="44" rx="8" fill="rgba(88,166,255,0.14)" stroke="#58a6ff"/>
+    <text x="410" y="164" text-anchor="middle" fill="#58a6ff" font-size="11.5">输入门 i=${i.toFixed(2)}</text>
+    <line x1="410" y1="138" x2="410" y2="90" stroke="#58a6ff" stroke-width="2"/>
+
+    <rect x="535" y="138" width="120" height="44" rx="8" fill="rgba(210,168,255,0.14)" stroke="#d2a8ff"/>
+    <text x="595" y="164" text-anchor="middle" fill="#d2a8ff" font-size="11.5">输出门 o=${o.toFixed(2)}</text>
+    <line x1="595" y1="68" x2="595" y2="138" stroke="#7ee787" stroke-width="2" stroke-dasharray="4,3"/>
+    <line x1="655" y1="160" x2="725" y2="160" stroke="#d2a8ff" stroke-width="2.4"/>
+    <text x="690" y="150" text-anchor="middle" fill="#ffa657" font-size="11.5" font-weight="700">h_t=${hNew.toFixed(2)}</text>
+  `;
+}
+
+["fSlider","iSlider","oSlider"].forEach(id => el(id).addEventListener("input", render));
+el("pKeep").addEventListener("click", () => { el("fSlider").value = 1; el("iSlider").value = 0; el("oSlider").value = 0.8; render(); });
+el("pForget").addEventListener("click", () => { el("fSlider").value = 0; el("iSlider").value = 1; el("oSlider").value = 1; render(); });
+render();
+</script>
+</body>
+</html>

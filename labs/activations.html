@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A1 · 激活函数与导数曲线对比</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<nav class="site-nav">
+  <div class="nav-inner">
+    <a class="brand" href="../index.html"><span class="brand-dot"></span>AI 学习工作台</a>
+    <div class="nav-links">
+      <a href="../index.html">首页</a>
+      <a href="../depth-axis.html">概念深度轴</a>
+      <a href="../timeline.html">技术时间轴</a>
+      <a class="active" href="activations.html">A1 激活函数</a>
+    </div>
+  </div>
+</nav>
+
+<main class="wrap">
+  <section class="hero">
+    <div class="btn-row" style="margin-bottom:6px">
+      <span class="badge info">A1 · 神经网络核心</span>
+      <span class="badge">对应概念：c26</span>
+    </div>
+    <h1>激活函数与导数曲线对比</h1>
+    <p>切换或叠加对比 <code>Sigmoid / Tanh / ReLU / LeakyReLU / GELU / SiLU</code> 的函数值与<b>导数（决定反向传播梯度会不会消失！）</b>。</p>
+  </section>
+
+  <div class="panel" style="margin-bottom:14px">
+    <div class="btn-row" id="fnBtns" style="margin-bottom:10px"></div>
+    <div class="ctrl-group" style="margin:0">
+      <div class="ctrl-label"><span>查看输入 x 处的数值与斜率</span><b id="xVal">x = 0.0</b></div>
+      <input type="range" id="xSlider" min="-5" max="5" step="0.1" value="0">
+    </div>
+    <div class="kpi-grid" id="kpis" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-top:10px"></div>
+  </div>
+
+  <div class="lab-grid">
+    <div class="panel">
+      <b style="font-size:.93rem;display:block;margin-bottom:6px">图 1：函数曲线 f(x)</b>
+      <canvas id="fnCanvas" width="480" height="250"></canvas>
+    </div>
+    <div class="panel">
+      <b style="font-size:.93rem;display:block;margin-bottom:6px">图 2：导数曲线 f'(x)（红线越低越易梯度消失！）</b>
+      <canvas id="dfCanvas" width="480" height="250"></canvas>
+    </div>
+  </div>
+
+  <div class="explain-grid">
+    <div class="panel">
+      <h3 style="margin:0 0 6px;font-size:.98rem">一眼看懂演进脉络</h3>
+      <p style="margin:0;font-size:.85rem;color:var(--muted)">
+        • <b>Sigmoid</b>：导数最大值只有 <code>0.25</code>，连乘 10 层梯度几乎归零。<br>
+        • <b>ReLU</b>：正半轴导数恒为 <code>1</code>（彻底治好正区梯度消失），但负半轴导数为 <code>0</code>（可能出现 Dead ReLU）。<br>
+        • <b>GELU / SiLU (SwiGLU)</b>：在 0 附近平滑过渡，现代 Transformer 大模型首选。
+      </p>
+    </div>
+  </div>
+
+  <footer>
+    <a href="../index.html">← 返回首页</a> · <a href="cnn-conv.html">下一个：A2 CNN 卷积滑窗 →</a>
+  </footer>
+</main>
+
+<script>
+const sigmoid = x => 1 / (1 + Math.exp(-x));
+const erf = x => {
+  const s = x >= 0 ? 1 : -1;
+  x = Math.abs(x);
+  const t = 1 / (1 + 0.3275911 * x);
+  const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+  return s * y;
+};
+const FNS = {
+  sigmoid: { name: "Sigmoid", color: "#f85149", f: sigmoid, df: x => { const s = sigmoid(x); return s * (1 - s); }, note: "导数上限仅 0.25" },
+  tanh:    { name: "Tanh",    color: "#ffa657", f: x => Math.tanh(x), df: x => 1 - Math.tanh(x) ** 2, note: "零中心但两端饱和" },
+  relu:    { name: "ReLU",    color: "#7ee787", f: x => Math.max(0, x), df: x => x > 0 ? 1 : 0, note: "负区死神经元" },
+  leaky:   { name: "LeakyReLU", color: "#56d4dd", f: x => x > 0 ? x : 0.1 * x, df: x => x > 0 ? 1 : 0.1, note: "负区留 0.1 斜率" },
+  gelu:    { name: "GELU",    color: "#58a6ff", f: x => 0.5 * x * (1 + erf(x / Math.SQRT2)), df: x => { const cdf = 0.5 * (1 + erf(x / Math.SQRT2)); const pdf = Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI); return cdf + x * pdf; }, note: "GPT/BERT 标配" },
+  silu:    { name: "SiLU",    color: "#d2a8ff", f: x => x * sigmoid(x), df: x => { const s = sigmoid(x); return s + x * s * (1 - s); }, note: "SwiGLU 核心组件" },
+};
+
+const active = new Set(["sigmoid", "relu", "gelu"]);
+const btnBox = document.getElementById("fnBtns");
+Object.entries(FNS).forEach(([k, info]) => {
+  const b = document.createElement("button");
+  b.className = "btn sm" + (active.has(k) ? " active" : "");
+  b.style.borderColor = active.has(k) ? info.color : "";
+  b.textContent = info.name;
+  b.onclick = () => {
+    if (active.has(k) && active.size > 1) active.delete(k);
+    else active.add(k);
+    b.classList.toggle("active", active.has(k));
+    b.style.borderColor = active.has(k) ? info.color : "";
+    render();
+  };
+  btnBox.appendChild(b);
+});
+
+function plot(canvasId, isDeriv, curX, yMin, yMax) {
+  const c = document.getElementById(canvasId);
+  const ctx = c.getContext("2d");
+  const w = c.width, h = c.height;
+  ctx.clearRect(0, 0, w, h);
+  const toX = x => ((x + 5) / 10) * (w - 40) + 28;
+  const toY = y => h - 22 - ((y - yMin) / (yMax - yMin)) * (h - 34);
+
+  // grid zero axes
+  ctx.strokeStyle = "#30363d";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(toX(-5), toY(0)); ctx.lineTo(toX(5), toY(0));
+  ctx.moveTo(toX(0), toY(yMin)); ctx.lineTo(toX(0), toY(yMax));
+  ctx.stroke();
+
+  // vertical cursor
+  ctx.strokeStyle = "rgba(227,179,65,0.45)";
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath(); ctx.moveTo(toX(curX), 10); ctx.lineTo(toX(curX), h - 20); ctx.stroke();
+  ctx.setLineDash([]);
+
+  active.forEach(k => {
+    const info = FNS[k];
+    const fn = isDeriv ? info.df : info.f;
+    ctx.strokeStyle = info.color;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    for (let i = 0; i <= 200; i++) {
+      const x = -5 + (i / 200) * 10;
+      const y = Math.max(yMin, Math.min(yMax, fn(x)));
+      if (i === 0) ctx.moveTo(toX(x), toY(y));
+      else ctx.lineTo(toX(x), toY(y));
+    }
+    ctx.stroke();
+    const cy = Math.max(yMin, Math.min(yMax, fn(curX)));
+    ctx.beginPath(); ctx.arc(toX(curX), toY(cy), 5, 0, Math.PI * 2);
+    ctx.fillStyle = info.color; ctx.fill();
+  });
+
+  ctx.fillStyle = "#8b949e";
+  ctx.font = "10.5px monospace";
+  ctx.fillText("x=-5", 28, h - 6);
+  ctx.fillText("0", toX(0) - 3, h - 6);
+  ctx.fillText("x=+5", w - 42, h - 6);
+}
+
+function render() {
+  const x = +document.getElementById("xSlider").value;
+  document.getElementById("xVal").textContent = `x = ${x.toFixed(1)}`;
+  plot("fnCanvas", false, x, -1.5, 4.5);
+  plot("dfCanvas", true, x, -0.2, 1.3);
+  document.getElementById("kpis").innerHTML = Array.from(active).map(k => {
+    const info = FNS[k];
+    return `<div class="kpi"><div class="k-lbl" style="color:${info.color}">${info.name} · ${info.note}</div>
+      <div class="k-val" style="font-size:.95rem">f=${info.f(x).toFixed(3)} ｜ f'=${info.df(x).toFixed(3)}</div></div>`;
+  }).join("");
+}
+
+document.getElementById("xSlider").addEventListener("input", render);
+render();
+</script>
+</body>
+</html>

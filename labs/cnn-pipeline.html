@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NN1 · CNN 端到端可视化（小方块 → 逐层筛选 → 1D 向量）</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<nav class="site-nav"></nav>
+<main class="wrap">
+  <section class="hero">
+    <div class="btn-row" style="margin-bottom:6px">
+      <span class="badge s1">经典视觉动画 · NN1</span>
+      <span class="badge">对应概念：c37 / c38 / c27</span>
+    </div>
+    <h1>CNN 全链路：小方块 → 逐层卷积筛选 → Flatten 一维向量 → 分类</h1>
+    <p>亲手在左侧 <code>16×16</code> 像素格里画个图案（或点预设），实时观看真实卷积、ReLU、MaxPool 怎么一步步把 256 个小方块浓缩筛选成 <b>36 维一维向量</b>，再经全连接层输出分类概率！</p>
+  </section>
+
+  <div class="panel" style="margin-bottom:14px">
+    <div class="btn-row" style="justify-content:space-between;margin-bottom:10px">
+      <div class="btn-row">
+        <button class="btn sm active" data-pat="one">预设：竖线 |</button>
+        <button class="btn sm" data-pat="dash">预设：横线 —</button>
+        <button class="btn sm" data-pat="plus">预设：十字 +</button>
+        <button class="btn sm" data-pat="ring">预设：圆环 0</button>
+        <button class="btn sm" id="clearBtn">清空画布</button>
+      </div>
+      <button class="btn primary sm" id="playBtn">▶ 播放逐层传播动画</button>
+    </div>
+
+    <div class="step-bar" style="grid-template-columns:repeat(6,1fr)">
+      <div class="step-item on" id="st0">1. 输入<br><small>16×16</small></div>
+      <div class="step-item" id="st1">2. Conv1+ReLU<br><small>4×14×14</small></div>
+      <div class="step-item" id="st2">3. MaxPool1<br><small>4×7×7</small></div>
+      <div class="step-item" id="st3">4. Conv2+Pool<br><small>4×3×3</small></div>
+      <div class="step-item" id="st4">5. Flatten<br><small>[36] 一维</small></div>
+      <div class="step-item" id="st5">6. FC+Softmax<br><small>4 类概率</small></div>
+    </div>
+  </div>
+
+  <div class="lab-grid" style="grid-template-columns:240px 1fr">
+    <div class="panel" style="text-align:center">
+      <b style="font-size:.88rem;display:block;margin-bottom:8px">手绘输入（手指/鼠标拖动）</b>
+      <canvas id="drawCanvas" style="width:208px;height:208px;margin:0 auto;cursor:crosshair;touch-action:none"></canvas>
+      <div style="font-size:.76rem;color:var(--muted);margin-top:8px">共 16×16 = <b>256</b> 个小方块像素</div>
+    </div>
+
+    <div class="panel" style="overflow-x:auto">
+      <b style="font-size:.88rem;display:block;margin-bottom:6px">实时前向流（点击进度条或点「播放」逐层亮起）</b>
+      <svg id="pipeSvg" class="diagram" viewBox="0 0 880 320" style="min-width:680px"></svg>
+      <div id="stageDesc" style="margin-top:10px;padding:10px;border-radius:8px;background:var(--card2);border:1px solid var(--line);font-size:.85rem"></div>
+    </div>
+  </div>
+
+  <div class="code-panel">
+    <div class="code-head"><span>对应核心代码（PyTorch CNN 经典流水线）</span><span>torch.nn</span></div>
+    <pre>model = nn.Sequential(
+    nn.Conv2d(1, 4, kernel_size=3),   # [1,16,16] -> [4,14,14] 提取边缘
+    nn.ReLU(),                        # 过滤负响应（留亮特征）
+    nn.MaxPool2d(2),                  # [4,14,14] -> [4,7,7]   浓缩减半!
+    nn.Conv2d(4, 4, kernel_size=3),   # [4,7,7]   -> [4,5,5]   组合形状
+    nn.ReLU(),
+    nn.MaxPool2d(2),                  # [4,5,5]   -> [4,2,2] or [4,3,3]
+    nn.Flatten(),                     # 展平成一维向量 [36]!
+    nn.Linear(36, 4),                 # 全连接输出 4 类 logits
+    nn.Softmax(dim=-1),               # 归一化成概率
+)</pre>
+  </div>
+
+  <footer>
+    <a href="cnn-conv.html">← 上一个：A2 单层卷积滑窗</a> · <a href="../index.html">返回工作台首页 →</a>
+  </footer>
+</main>
+
+<script src="../assets/shell.js"></script>
+<script>
+const N = 16;
+let img = Array.from({length: N}, () => Array(N).fill(0));
+let curStage = 0;
+let playTimer = null;
+
+// 4 real 3x3 edge filters for Conv1: vertical, horizontal, diag+, diag-
+const K1 = [
+  [[-1,0,1],[-1,0,1],[-1,0,1]],     // vert edge
+  [[-1,-1,-1],[0,0,0],[1,1,1]],     // horiz edge
+  [[0,1,1],[-1,0,1],[-1,-1,0]],     // diag1
+  [[1,1,0],[1,0,-1],[0,-1,-1]],     // diag2
+];
+const CLASSES = ["竖线 |", "横线 —", "十字 +", "圆环 0"];
+const CLS_COLORS = ["#58a6ff", "#7ee787", "#ffa657", "#d2a8ff"];
+
+function setPattern(name) {
+  img = Array.from({length: N}, () => Array(N).fill(0));
+  if (name === "one") {
+    for (let r = 2; r < 14; r++) { img[r][7] = 1; img[r][8] = 1; }
+  } else if (name === "dash") {
+    for (let c = 2; c < 14; c++) { img[7][c] = 1; img[8][c] = 1; }
+  } else if (name === "plus") {
+    for (let i = 2; i < 14; i++) { img[i][7] = 1; img[i][8] = 1; img[7][i] = 1; img[8][i] = 1; }
+  } else if (name === "ring") {
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const d = Math.hypot(r - 7.5, c - 7.5);
+      if (d > 4.0 && d < 6.1) img[r][c] = 1;
+    }
+  }
+  renderAll();
+}
+
+function conv2dRelu(inp, kernel) {
+  const H = inp.length, W = inp[0].length;
+  const out = [];
+  for (let r = 0; r < H - 2; r++) {
+    const row = [];
+    for (let c = 0; c < W - 2; c++) {
+      let s = 0;
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) s += inp[r+i][c+j] * kernel[i][j];
+      row.push(Math.max(0, s)); // ReLU
+    }
+    out.push(row);
+  }
+  return out;
+}
+
+function maxPool2(inp) {
+  const H = Math.floor(inp.length / 2), W = Math.floor(inp[0].length / 2);
+  const out = [];
+  for (let r = 0; r < H; r++) {
+    const row = [];
+    for (let c = 0; c < W; c++) {
+      row.push(Math.max(inp[r*2][c*2], inp[r*2][c*2+1], inp[r*2+1][c*2], inp[r*2+1][c*2+1]));
+    }
+    out.push(row);
+  }
+  return out;
+}
+
+function maxPoolTo3(inp) {
+  // Adaptive MaxPool to 3x3 so Flatten is always a crisp 4*3*3 = 36-dim 1D vector
+  const H = inp.length, W = inp[0].length;
+  const out = [];
+  for (let r = 0; r < 3; r++) {
+    const row = [];
+    const r0 = Math.floor(r * H / 3), r1 = Math.max(r0 + 1, Math.floor((r + 1) * H / 3));
+    for (let c = 0; c < 3; c++) {
+      const c0 = Math.floor(c * W / 3), c1 = Math.max(c0 + 1, Math.floor((c + 1) * W / 3));
+      let m = 0;
+      for (let rr = r0; rr < r1; rr++) for (let cc = c0; cc < c1; cc++) m = Math.max(m, inp[rr][cc]);
+      row.push(m);
+    }
+    out.push(row);
+  }
+  return out;
+}
+
+function normalizeMap(m) {
+  let mx = 1e-6;
+  m.forEach(r => r.forEach(v => { if (v > mx) mx = v; }));
+  return m.map(r => r.map(v => v / mx));
+}
+
+function computeForward() {
+  const c1 = K1.map(k => conv2dRelu(img, k));          // 4 x 14 x 14
+  const p1 = c1.map(m => maxPool2(m));                  // 4 x 7 x 7
+  // Conv2 combines edges into higher-level shapes (pure visual response)
+  const c2Raw = [
+    p1[0].map((r,i) => r.map((v,j) => Math.max(0, v - p1[1][i][j]*0.5))),  // vertical dominance
+    p1[1].map((r,i) => r.map((v,j) => Math.max(0, v - p1[0][i][j]*0.5))),  // horizontal dominance
+    p1[0].map((r,i) => r.map((v,j) => Math.sqrt(v * p1[1][i][j]))),        // corner/intersection (plus!)
+    p1[2].map((r,i) => r.map((v,j) => Math.sqrt(v * p1[3][i][j]))),        // curved/diagonal pair (ring!)
+  ];
+  const p2 = c2Raw.map(m => maxPoolTo3(m));             // 4 x 3 x 3
+  const flat = [];
+  p2.forEach(m => m.forEach(r => r.forEach(v => flat.push(v)))); // [36]
+
+  // Real geometric features from flat 4 maps (9 cells each) for clean accurate classification
+  const mean = arr => arr.reduce((a,b)=>a+b,0) / arr.length;
+  const fVert = mean(flat.slice(0, 9));
+  const fHorz = mean(flat.slice(9, 18));
+  const fCross = mean(flat.slice(18, 27));
+  const fRing = mean(flat.slice(27, 36));
+  const centerActive = (img[7][7] + img[7][8] + img[8][7] + img[8][8]) / 4;
+
+  const logits = [
+    (fVert - fHorz) * 4.5 - fRing * 1.2 - centerActive * 0.2,
+    (fHorz - fVert) * 4.5 - fRing * 1.2 - centerActive * 0.2,
+    fCross * 4.2 + centerActive * 2.2 - fRing * 1.5,
+    fRing * 4.5 + (1 - centerActive) * 2.0 - fCross * 1.0,
+  ];
+  const mx = Math.max(...logits);
+  const ex = logits.map(v => Math.exp(v - mx));
+  const s = ex.reduce((a,b)=>a+b,0);
+  const probs = ex.map(e => e / s);
+  return { c1, p1, p2, flat, probs };
+}
+
+function drawGridSVG(mat, x, y, cell, colorRGB, opacity = 1, stroke = "#262c36") {
+  const norm = normalizeMap(mat);
+  let out = `<rect x="${x-1}" y="${y-1}" width="${mat[0].length*cell+2}" height="${mat.length*cell+2}" rx="2" fill="#0d1117" stroke="${stroke}" stroke-width="1"/>`;
+  for (let r = 0; r < mat.length; r++) for (let c = 0; c < mat[0].length; c++) {
+    const v = norm[r][c];
+    if (v > 0.03) {
+      out += `<rect x="${x+c*cell}" y="${y+r*cell}" width="${cell-0.5}" height="${cell-0.5}" fill="rgba(${colorRGB},${(0.15 + v*0.85*opacity).toFixed(2)})"/>`;
+    }
+  }
+  return out;
+}
+
+function renderDrawCanvas() {
+  const c = document.getElementById("drawCanvas");
+  const { ctx, w } = window.setupDprCanvas(c, 208, 208);
+  const cell = w / N;
+  ctx.fillStyle = "#0b0f14"; ctx.fillRect(0, 0, w, w);
+  for (let r = 0; r < N; r++) for (let cc = 0; cc < N; cc++) {
+    if (img[r][cc] > 0) {
+      ctx.fillStyle = "#58a6ff";
+      ctx.fillRect(cc * cell + 1, r * cell + 1, cell - 2, cell - 2);
+    } else {
+      ctx.strokeStyle = "#1c222b";
+      ctx.strokeRect(cc * cell, r * cell, cell, cell);
+    }
+  }
+}
+
+function renderPipeline() {
+  const { c1, p1, p2, flat, probs } = computeForward();
+  const svg = document.getElementById("pipeSvg");
+  const hl = idx => curStage === idx ? "#e3b341" : "#30363d";
+  const op = idx => curStage >= idx ? 1 : 0.25;
+  let html = "";
+
+  // Stage 0: Input 16x16
+  html += `<g opacity="${op(0)}">`;
+  html += drawGridSVG(img, 18, 92, 5.2, "88,166,255", 1, hl(0));
+  html += `<text x="60" y="76" text-anchor="middle" fill="#79c0ff" font-size="11" font-weight="700">输入 16×16</text>`;
+  html += `<text x="60" y="198" text-anchor="middle" fill="#8b949e" font-size="10">256 方块</text></g>`;
+
+  // Stage 1: Conv1 (4 stacked 14x14)
+  html += `<g opacity="${op(1)}">`;
+  html += `<line x1="106" y1="134" x2="138" y2="134" stroke="#484f58" stroke-width="1.5"/>`;
+  [3,2,1,0].forEach(k => {
+    const col = ["88,166,255","126,231,135","255,166,87","210,168,255"][k];
+    html += drawGridSVG(c1[k], 144 + k*12, 108 - k*12, 4.6, col, 1, hl(1));
+  });
+  html += `<text x="194" y="60" text-anchor="middle" fill="#79c0ff" font-size="11" font-weight="700">Conv1+ReLU</text>`;
+  html += `<text x="194" y="198" text-anchor="middle" fill="#8b949e" font-size="10">4×14×14</text></g>`;
+
+  // Stage 2: MaxPool1 (4 stacked 7x7)
+  html += `<g opacity="${op(2)}">`;
+  html += `<line x1="252" y1="134" x2="294" y2="134" stroke="#484f58" stroke-width="1.5"/>`;
+  [3,2,1,0].forEach(k => {
+    const col = ["88,166,255","126,231,135","255,166,87","210,168,255"][k];
+    html += drawGridSVG(p1[k], 300 + k*12, 120 - k*12, 6.2, col, 1, hl(2));
+  });
+  html += `<text x="342" y="72" text-anchor="middle" fill="#7ee787" font-size="11" font-weight="700">MaxPool 筛选</text>`;
+  html += `<text x="342" y="198" text-anchor="middle" fill="#8b949e" font-size="10">4×7×7 浓缩</text></g>`;
+
+  // Stage 3: Conv2 + Pool -> 4 stacked 3x3
+  html += `<g opacity="${op(3)}">`;
+  html += `<line x1="388" y1="134" x2="430" y2="134" stroke="#484f58" stroke-width="1.5"/>`;
+  [3,2,1,0].forEach(k => {
+    const col = ["88,166,255","126,231,135","255,166,87","210,168,255"][k];
+    html += drawGridSVG(p2[k], 438 + k*12, 128 - k*12, 10, col, 1, hl(3));
+  });
+  html += `<text x="472" y="80" text-anchor="middle" fill="#ffa657" font-size="11" font-weight="700">Conv2+Pool</text>`;
+  html += `<text x="472" y="198" text-anchor="middle" fill="#8b949e" font-size="10">4×3×3=36格</text></g>`;
+
+  // Stage 4: Flatten -> 1D vertical vector (36 tiny blocks!)
+  html += `<g opacity="${op(4)}">`;
+  const mxF = Math.max(1e-6, ...flat);
+  const fH = 7.2;
+  const fTop = 30;
+  for (let i = 0; i < 36; i++) {
+    const v = flat[i] / mxF;
+    const grp = Math.floor(i / 9);
+    const rgb = ["88,166,255","126,231,135","255,166,87","210,168,255"][grp];
+    const yy = fTop + i * fH;
+    if (i % 4 === 0) {
+      html += `<line x1="504" y1="136" x2="578" y2="${yy+3}" stroke="#30363d" stroke-width="0.7" opacity="0.5"/>`;
+    }
+    html += `<rect x="578" y="${yy}" width="22" height="${fH-1}" rx="1.5" fill="rgba(${rgb},${(0.18 + v*0.82).toFixed(2)})" stroke="${hl(4)}" stroke-width="0.4"/>`;
+  }
+  html += `<text x="589" y="20" text-anchor="middle" fill="#e3b341" font-size="11" font-weight="700">Flatten 一维</text>`;
+  html += `<text x="589" y="308" text-anchor="middle" fill="#8b949e" font-size="10">[36] 向量</text></g>`;
+
+  // Stage 5: FC + Softmax Output Bars
+  html += `<g opacity="${op(5)}">`;
+  const topIdx = probs.indexOf(Math.max(...probs));
+  CLASSES.forEach((cls, i) => {
+    const cy = 76 + i * 52;
+    const p = probs[i];
+    // lines from flatten vector to output class
+    for (let k = 0; k < 36; k += 6) {
+      html += `<line x1="600" y1="${fTop + k*fH + 3}" x2="674" y2="${cy}" stroke="${i===topIdx?CLS_COLORS[i]:'#30363d'}" stroke-width="${i===topIdx?1.2:0.6}" opacity="0.45"/>`;
+    }
+    html += `<rect x="674" y="${cy-18}" width="184" height="36" rx="7" fill="#161b22" stroke="${i===topIdx?CLS_COLORS[i]:'#30363d'}" stroke-width="${i===topIdx?2.2:1}"/>`;
+    html += `<rect x="676" y="${cy-16}" width="${Math.max(4, p * 180)}" height="32" rx="6" fill="${CLS_COLORS[i]}" opacity="0.28"/>`;
+    html += `<text x="686" y="${cy+4}" fill="#e6edf3" font-size="12" font-weight="${i===topIdx?'700':'400'}">${cls}</text>`;
+    html += `<text x="846" y="${cy+4}" text-anchor="end" fill="${i===topIdx?'#e3b341':'#c9d1d9'}" font-size="12" font-family="monospace" font-weight="700">${(p*100).toFixed(1)}%</text>`;
+  });
+  html += `<text x="766" y="42" text-anchor="middle" fill="#7ee787" font-size="11.5" font-weight="700">FC + Softmax 输出</text></g>`;
+
+  svg.innerHTML = html;
+
+  [0,1,2,3,4,5].forEach(i => document.getElementById("st"+i).classList.toggle("on", i === curStage));
+  const descs = [
+    "<b>第 1 步（输入层）：</b>把图像拆成 <code>16×16 = 256</code> 个像素小方块（亮=1，暗=0）。",
+    "<b>第 2 步（Conv1 + ReLU）：</b>4 个不同方向的 <code>3×3</code> 卷积核同时滑窗扫描，分别点亮竖边、横边、斜边，ReLU 把负值过滤归零。",
+    "<b>第 3 步（MaxPool1 筛选）：</b>每 <code>2×2</code> 小块只保留最大值——面积直接砍掉 <b>75%</b>（14×14 → 7×7），只留最强特征！",
+    "<b>第 4 步（Conv2 + Pool）：</b>继续组合初级边缘成高级形状（十字交点、弧线对），浓缩成仅 <code>4×3×3 = 36</code> 个核心方块。",
+    "<b>第 5 步（Flatten 展平）：</b>把剩下的 4 层小方块<b>全部排成一列</b>，变成长度为 <code>36</code> 的<b>一维向量</b>——这就是你记忆里那个经典画面！",
+    `<b>第 6 步（FC + Softmax 分类）：</b>一维向量做全连接加权打分再过 Softmax，当前最高概率预测为 <b style="color:#e3b341">${CLASSES[topIdx]}（${(probs[topIdx]*100).toFixed(1)}%）</b>！`
+  ];
+  document.getElementById("stageDesc").innerHTML = descs[curStage];
+}
+
+function renderAll() { renderDrawCanvas(); renderPipeline(); }
+
+// Pointer drawing support (works on both mouse and phone touch!)
+const dc = document.getElementById("drawCanvas");
+let drawing = false;
+function paint(e) {
+  const rect = dc.getBoundingClientRect();
+  const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+  const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+  const c = Math.floor(((clientX - rect.left) / rect.width) * N);
+  const r = Math.floor(((clientY - rect.top) / rect.height) * N);
+  if (r >= 0 && r < N && c >= 0 && c < N) {
+    img[r][c] = 1;
+    curStage = 5;
+    renderAll();
+  }
+}
+dc.addEventListener("pointerdown", e => { drawing = true; paint(e); });
+dc.addEventListener("pointermove", e => { if (drawing) paint(e); });
+window.addEventListener("pointerup", () => { drawing = false; });
+
+document.querySelectorAll("[data-pat]").forEach(b => {
+  b.addEventListener("click", () => {
+    document.querySelectorAll("[data-pat]").forEach(x => x.classList.toggle("active", x === b));
+    setPattern(b.dataset.pat);
+  });
+});
+document.getElementById("clearBtn").onclick = () => {
+  img = Array.from({length: N}, () => Array(N).fill(0)); renderAll();
+};
+[0,1,2,3,4,5].forEach(i => {
+  document.getElementById("st"+i).style.cursor = "pointer";
+  document.getElementById("st"+i).onclick = () => { curStage = i; renderPipeline(); };
+});
+document.getElementById("playBtn").onclick = () => {
+  if (playTimer) clearInterval(playTimer);
+  curStage = 0; renderPipeline();
+  playTimer = setInterval(() => {
+    if (curStage >= 5) { clearInterval(playTimer); playTimer = null; return; }
+    curStage++; renderPipeline();
+  }, 850);
+};
+
+curStage = 5;
+setPattern("ring");
+</script>
+</body>
+</html>

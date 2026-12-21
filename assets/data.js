@@ -26,6 +26,7 @@ window.LEARN_SITE = {
     { id: "S5", group: "core",  tier: "S", title: "LayerNorm vs BatchNorm vs RMSNorm", status: "live", href: "labs/norm-compare.html", concepts: ["c32"], desc: "网格高亮三种归一化的统计维度方向。" },
     { id: "A1", group: "core",  tier: "A", title: "激活函数与导数曲线对比", status: "live", href: "labs/activations.html", concepts: ["c26"], desc: "叠加对比 Sigmoid / Tanh / ReLU / LeakyReLU / GELU / SiLU 函数与导数。" },
     { id: "A2", group: "core",  tier: "A", title: "CNN 卷积核滑窗与特征提取", status: "live", href: "labs/cnn-conv.html", concepts: ["c37", "c38"], desc: "3×3 卷积核在 5×5 图像上逐格滑窗点积，实时算出特征图。" },
+    { id: "NN1", group: "core", tier: "S", title: "CNN 端到端可视化（小方块 → 逐层筛选 → 1D 向量）", status: "live", href: "labs/cnn-pipeline.html", concepts: ["c37", "c38", "c27"], desc: "手绘 16×16 像素格，实时看卷积/ReLU/MaxPool 逐层浓缩展平为 36 维一维向量并分类！" },
     { id: "A3", group: "core",  tier: "A", title: "优化器峡谷赛跑 (SGD/Momentum/Adam)", status: "live", href: "labs/optimizers.html", concepts: ["c09", "c23", "c34"], desc: "狭长损失峡谷上对比 SGD 震荡、Momentum 冲刺与 Adam 自适应轨迹。" },
     { id: "A4", group: "core",  tier: "A", title: "LSTM 门控记忆传送带", status: "live", href: "labs/lstm-gates.html", concepts: ["c39", "c40"], desc: "手动调节遗忘/输入/输出门，直观理解细胞状态保留长期记忆。" },
 

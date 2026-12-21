@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>N3 · Micrograd 计算图与逐节点反向微分</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<nav class="site-nav"></nav>
+<main class="wrap">
+  <section class="hero">
+    <div class="btn-row" style="margin-bottom:6px">
+      <span class="badge s1">新增拼图 · N3</span>
+      <span class="badge">对应概念：c03 / c04 / c28</span>
+    </div>
+    <h1>Micrograd 计算图 DAG 逐节点反向微分</h1>
+    <p>真标量 Autograd 引擎！调整 <code>x, w, b</code> 观察 <b><code>L = tanh(w · x + b)</code></b> 整张计算图上每个节点的 <b>前向值 data</b> 和 <b>反向梯度 grad</b> 如何按链式法则自动传播！</p>
+  </section>
+
+  <div class="panel" style="margin-bottom:14px">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px">
+      <div class="ctrl-group" style="margin:0"><div class="ctrl-label"><span>输入 x</span><b id="xV">2.0</b></div><input type="range" id="xS" min="-3" max="3" step="0.1" value="2.0"></div>
+      <div class="ctrl-group" style="margin:0"><div class="ctrl-label"><span>权重 w</span><b id="wV">-0.8</b></div><input type="range" id="wS" min="-2" max="2" step="0.1" value="-0.8"></div>
+      <div class="ctrl-group" style="margin:0"><div class="ctrl-label"><span>偏置 b</span><b id="bV">1.0</b></div><input type="range" id="bS" min="-2" max="2" step="0.1" value="1.0"></div>
+    </div>
+    <div class="btn-row" style="margin-top:10px">
+      <button class="btn primary sm" id="stepBackBtn">⏭ 逐步演示反向传播</button>
+      <button class="btn sm" id="allBackBtn">显示全部梯度</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <svg id="dagSvg" class="diagram" viewBox="0 0 820 260"></svg>
+    <div id="dagExplain" style="margin-top:10px;padding:10px;border-radius:8px;background:var(--card2);border:1px solid var(--line);font-size:.85rem"></div>
+  </div>
+
+  <div class="code-panel">
+    <div class="code-head"><span>对应核心代码（Karpathy micrograd 精髓 15 行）</span><span>Python</span></div>
+    <pre>class Value:
+    def __init__(self, data, children=(), op=''):
+        self.data, self.grad = data, 0.0
+        self._backward = lambda: None
+        self._prev = set(children)
+    def __mul__(self, other):
+        out = Value(self.data * other.data, (self, other), '*')
+        def _backward():
+            self.grad  += other.data * out.grad   # 局部导数 × 上游梯度!
+            other.grad += self.data  * out.grad
+        out._backward = _backward
+        return out</pre>
+  </div>
+
+  <footer>
+    <a href="kv-gqa-mla.html">← 上一个：N2 GQA/MLA</a> · <a href="bpe-tokenizer.html">下一个：N4 BPE 分词演示 →</a>
+  </footer>
+</main>
+
+<script src="../assets/shell.js"></script>
+<script>
+let backStage = 3; // 0: forward only, 1: out->add, 2: add->mul, 3: all grads
+function render() {
+  const x = +document.getElementById("xS").value;
+  const w = +document.getElementById("wS").value;
+  const b = +document.getElementById("bS").value;
+  document.getElementById("xV").textContent = x.toFixed(1);
+  document.getElementById("wV").textContent = w.toFixed(1);
+  document.getElementById("bV").textContent = b.toFixed(1);
+
+  const m = w * x;         // mul node
+  const z = m + b;         // add node
+  const L = Math.tanh(z);  // output node
+
+  // True autograd backward pass
+  const gL = 1.0;
+  const gz = (1 - L * L) * gL;
+  const gm = 1.0 * gz;
+  const gb = 1.0 * gz;
+  const gw = x * gm;
+  const gx = w * gm;
+
+  const node = (cx, cy, label, data, grad, showG, col) => `
+    <rect x="${cx-60}" y="${cy-30}" width="120" height="60" rx="9" fill="#161b22" stroke="${showG?'#ffa657':col}" stroke-width="${showG?2.2:1.6}"/>
+    <text x="${cx}" y="${cy-12}" text-anchor="middle" fill="#8b949e" font-size="10.5">${label}</text>
+    <text x="${cx}" y="${cy+4}" text-anchor="middle" fill="#7ee787" font-size="11.5" font-weight="700" font-family="monospace">data=${data.toFixed(3)}</text>
+    <text x="${cx}" y="${cy+20}" text-anchor="middle" fill="${showG?'#ffa657':'#484f58'}" font-size="11" font-family="monospace">grad=${showG?grad.toFixed(3):'?'}</text>
+  `;
+
+  document.getElementById("dagSvg").innerHTML = `
+    <line x1="150" y1="70" x2="255" y2="105" stroke="${backStage>=3?'#ffa657':'#58a6ff'}" stroke-width="2"/>
+    <line x1="150" y1="150" x2="255" y2="115" stroke="${backStage>=3?'#ffa657':'#58a6ff'}" stroke-width="2"/>
+    <line x1="375" y1="110" x2="465" y2="145" stroke="${backStage>=2?'#ffa657':'#58a6ff'}" stroke-width="2"/>
+    <line x1="375" y1="205" x2="465" y2="155" stroke="${backStage>=2?'#ffa657':'#58a6ff'}" stroke-width="2"/>
+    <line x1="585" y1="150" x2="660" y2="150" stroke="${backStage>=1?'#ffa657':'#58a6ff'}" stroke-width="2"/>
+
+    ${node(90, 70, "输入 x", x, gx, backStage>=3, "#58a6ff")}
+    ${node(90, 150, "权重 w", w, gw, backStage>=3, "#58a6ff")}
+    ${node(315, 110, "乘法 m = w × x", m, gm, backStage>=2, "#79c0ff")}
+    ${node(315, 205, "偏置 b", b, gb, backStage>=2, "#58a6ff")}
+    ${node(525, 150, "加法 z = m + b", z, gz, backStage>=1, "#79c0ff")}
+    ${node(720, 150, "输出 L = tanh(z)", L, gL, backStage>=1, "#d2a8ff")}
+  `;
+
+  const msgs = [
+    "阶段 0（纯前向）：从左到右算完所有节点的 <code>data</code>。",
+    `阶段 1（tanh 反向）：<code>dz = (1 − L²) × 1.0 = (1 − ${L.toFixed(2)}²) = ${gz.toFixed(3)}</code>。`,
+    `阶段 2（加法门直通）：加法把上游梯度原封不动复制两份：<code>dm = ${gm.toFixed(3)}</code>，<code>db = ${gb.toFixed(3)}</code>。`,
+    `阶段 3（乘法门交换）：<code>dw = x × dm = ${x.toFixed(1)} × ${gm.toFixed(3)} = ${gw.toFixed(3)}</code>（再一次验证了 w 的杠杆是 x！）。`,
+  ];
+  document.getElementById("dagExplain").innerHTML = msgs[backStage];
+}
+
+["xS","wS","bS"].forEach(id => document.getElementById(id).addEventListener("input", render));
+document.getElementById("stepBackBtn").onclick = () => { backStage = (backStage + 1) % 4; render(); };
+document.getElementById("allBackBtn").onclick = () => { backStage = 3; render(); };
+render();
+</script>
+</body>
+</html>

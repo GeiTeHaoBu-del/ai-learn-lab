@@ -103,6 +103,7 @@
   footer code{background:var(--card);padding:1px 6px;border-radius:4px}
 </style>
 <link rel="stylesheet" href="assets/style.css">
+<script src="assets/data.js"></script>
 </head>
 <body>
 <nav class="site-nav">
@@ -1116,61 +1117,10 @@ buildLayerChips();
 render();
 
 // Inject interactive lab buttons onto mapped concepts
-const LAB_MAP = {
-  c02: ['S3 矩阵 Shape', 'labs/matrix-shape.html'],
-  c04: ['S4 残差与梯度', 'labs/residual-grad.html'],
-  c07: ['S2 交叉熵实验', 'labs/mse-vs-ce.html'],
-  c08: ['S2 交叉熵实验', 'labs/mse-vs-ce.html'],
-  c14: ['S2 交叉熵实验', 'labs/mse-vs-ce.html'],
-  c17: ['A6 决策树切分', 'labs/decision-tree.html'],
-  c18: ['A6 决策树切分', 'labs/decision-tree.html'],
-  c19: ['A7 集成学习', 'labs/ensemble.html'],
-  c20: ['A7 集成学习', 'labs/ensemble.html'],
-  c21: ['A5 K-Means 动画', 'labs/kmeans.html'],
-  c25: ['S1 MLP 实验', 'labs/mlp-backprop.html'],
-  c26: ['A1 激活函数', 'labs/activations.html'],
-  c27: ['S1 MLP / S3 Shape', 'labs/mlp-backprop.html'],
-  c28: ['S1 MLP 实验', 'labs/mlp-backprop.html'],
-  c30: ['S4 残差与梯度', 'labs/residual-grad.html'],
-  c31: ['S4 残差与梯度', 'labs/residual-grad.html'],
-  c32: ['S5 归一化对比', 'labs/norm-compare.html'],
-  c34: ['A3 优化器赛跑', 'labs/optimizers.html'],
-  c37: ['A2 CNN 卷积', 'labs/cnn-conv.html'],
-  c38: ['A2 CNN 卷积', 'labs/cnn-conv.html'],
-  c39: ['A4 LSTM 门控', 'labs/lstm-gates.html'],
-  c40: ['A4 LSTM 门控', 'labs/lstm-gates.html'],
-  c46: ['S7 RoPE 旋转', 'labs/rope.html'],
-  c47: ['S7 RoPE 旋转', 'labs/rope.html'],
-  c48: ['S6 QKV 注意力', 'labs/attention-qkv.html'],
-  c49: ['S6 QKV 注意力', 'labs/attention-qkv.html'],
-  c50: ['S6 QKV 注意力', 'labs/attention-qkv.html'],
-  c51: ['S6 QKV 注意力', 'labs/attention-qkv.html'],
-  c56: ['S9 FlashAttention', 'labs/flash-attention.html'],
-  c61: ['A9 MoE 路由', 'labs/moe-router.html'],
-  c62: ['S8 解码采样', 'labs/sampling.html'],
-  c63: ['A8 KV Cache', 'labs/kv-cache.html'],
-  c64: ['A8 KV Cache', 'labs/kv-cache.html'],
-  c69: ['A10 扩散去噪', 'labs/diffusion.html'],
-  c70: ['A10 扩散去噪', 'labs/diffusion.html'],
-  c75: ['S10 LoRA 分解', 'labs/lora.html'],
-  c77: ['A11 对齐对比', 'labs/rlhf-dpo-grpo.html'],
-  c78: ['A11 对齐对比', 'labs/rlhf-dpo-grpo.html'],
-  c80: ['A11 对齐对比', 'labs/rlhf-dpo-grpo.html'],
-  c86: ['A12 Agent/RAG 流程', 'labs/agent-rag.html'],
-  c87: ['A12 Agent/RAG 流程', 'labs/agent-rag.html'],
-  c90: ['A12 Agent/RAG 流程', 'labs/agent-rag.html'],
-  c91: ['A12 Agent/RAG 流程', 'labs/agent-rag.html'],
-  c97: ['S11 JEPA 实验', 'labs/jepa.html'],
-  c98: ['S11 JEPA 实验', 'labs/jepa.html'],
-  c99: ['S11 JEPA 实验', 'labs/jepa.html'],
-  c100: ['S11 JEPA 实验', 'labs/jepa.html'],
-  c101: ['S11 JEPA 实验', 'labs/jepa.html'],
-  c102: ['S11 JEPA 实验', 'labs/jepa.html'],
-  c103: ['S12 RSI 闭环', 'labs/rsi.html'],
-  c104: ['S12 RSI 闭环', 'labs/rsi.html'],
-  c105: ['S12 RSI 闭环', 'labs/rsi.html'],
-  c106: ['S12 RSI 闭环', 'labs/rsi.html'],
-};
+const LAB_MAP = {};
+Object.entries((window.LEARN_SITE && window.LEARN_SITE.conceptLabMap) || {}).forEach(([cid, info]) => {
+  LAB_MAP[cid] = [info.id + ' 实验', info.href];
+});
 const _origRender = render;
 render = function() {
   _origRender();
@@ -1190,5 +1140,6 @@ render = function() {
 };
 render();
 </script>
+<script src="assets/shell.js"></script>
 </body>
 </html>

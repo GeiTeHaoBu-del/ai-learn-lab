@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>N1 · 完整 Transformer Block 全链路 Shape 追踪器</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<nav class="site-nav"></nav>
+<main class="wrap">
+  <section class="hero">
+    <div class="btn-row" style="margin-bottom:6px">
+      <span class="badge s1">新增拼图 · N1</span>
+      <span class="badge">对应概念：c52 / c53</span>
+    </div>
+    <h1>完整 Transformer Block 全链路追踪器（把所有积木拼起来）</h1>
+    <p>把之前分散学过的 <b>Embedding、RoPE、RMSNorm、QKV 多头注意力、残差 Add、SwiGLU FFN、LM Head</b> 串成一座真实大模型。点击任意积木查看 <code>[B, T, D]</code> 形状变换、参数占比与源码！</p>
+  </section>
+
+  <div class="panel" style="margin-bottom:14px">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px">
+      <div class="ctrl-group" style="margin:0"><div class="ctrl-label"><span>B (Batch)</span><b id="bV">2</b></div><input type="range" id="bS" min="1" max="8" value="2"></div>
+      <div class="ctrl-group" style="margin:0"><div class="ctrl-label"><span>T (Seq_len)</span><b id="tV">128</b></div><input type="range" id="tS" min="16" max="512" step="16" value="128"></div>
+      <div class="ctrl-group" style="margin:0"><div class="ctrl-label"><span>D (d_model)</span><b id="dV">4096</b></div><input type="range" id="dS" min="512" max="8192" step="512" value="4096"></div>
+      <div class="ctrl-group" style="margin:0"><div class="ctrl-label"><span>层数 L</span><b id="lV">32</b></div><input type="range" id="lS" min="12" max="80" step="4" value="32"></div>
+    </div>
+    <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-top:10px">
+      <div class="kpi"><div class="k-lbl">单层 Attention 参数</div><div class="k-val" style="color:#58a6ff" id="pAttn">0M</div></div>
+      <div class="kpi mse"><div class="k-lbl">单层 FFN 参数 (占 ~2/3!)</div><div class="k-val" id="pFfn">0M</div></div>
+      <div class="kpi ce"><div class="k-lbl">L 层总参数估算 (不含 Emb)</div><div class="k-val" id="pTot">0B</div></div>
+    </div>
+  </div>
+
+  <div class="lab-grid">
+    <div class="panel">
+      <b style="font-size:.92rem;display:block;margin-bottom:8px">Pre-Norm Decoder Block 数据流（点击积木查看详情）</b>
+      <div id="blockFlow" style="display:flex;flex-direction:column;gap:6px"></div>
+    </div>
+    <div class="panel">
+      <b style="font-size:.92rem;display:block;margin-bottom:8px">当前选中积木详解</b>
+      <div id="blockDetail" style="font-size:.86rem;line-height:1.65;background:#0b0f14;padding:12px;border-radius:8px;border:1px solid var(--line)"></div>
+      <div class="code-panel">
+        <div class="code-head"><span>PyTorch Forward</span><span>Pre-Norm Llama 风格</span></div>
+        <pre>def forward(self, x, mask):
+    # 1. Attention 子层（残差包 Pre-Norm）
+    x = x + self.attn(self.norm1(x), mask)
+    # 2. SwiGLU FFN 子层
+    x = x + self.ffn(self.norm2(x))
+    return x</pre>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <a href="rsi.html">← 上一个：S12 真 RSI</a> · <a href="kv-gqa-mla.html">下一个：N2 GQA/MLA 显存计算器 →</a>
+  </footer>
+</main>
+
+<script src="../assets/shell.js"></script>
+<script>
+let sel = 2;
+function getSteps(B, T, D) {
+  const F = Math.round(D * 2.667 / 256) * 256; // SwiGLU hidden ~ 8/3 D
+  return [
+    { name: "1. Token Embedding 查表", shape: `[${B}, ${T}] → [${B}, ${T}, ${D}]`, col: "#8b949e", d: "把每个整数 Token ID 查表变成 D 维向量。常见词表大小 V=128k~152k。" },
+    { name: "2. RMSNorm (norm1)", shape: `[${B}, ${T}, ${D}] → [${B}, ${T}, ${D}]`, col: "#7ee787", d: "Pre-Norm 架构：<b>先进 Norm 再进 Attention</b>，深层训练梯度比 Post-Norm 稳得多。" },
+    { name: "3. Multi-Head Self-Attention + RoPE", shape: `[${B}, ${T}, ${D}] → split H heads → [${B}, ${T}, ${D}]`, col: "#58a6ff", d: "词与词之间搬运信息的核心！内部算 Q/K/V、加 RoPE 旋转位置、算 Causal Mask 缩放点积，再拼接经 W_o 投影。" },
+    { name: "4. 残差相加 (Add)", shape: `x + attn_out → [${B}, ${T}, ${D}]`, col: "#e3b341", d: "梯度高速公路！保证反向传播直接穿透 32~80 层不消失。" },
+    { name: "5. RMSNorm (norm2)", shape: `[${B}, ${T}, ${D}] → [${B}, ${T}, ${D}]`, col: "#7ee787", d: "归一化后再送入 FFN 升维加工。" },
+    { name: "6. SwiGLU FFN (W_gate, W_up, W_down)", shape: `[${B}, ${T}, ${D}] → [${B}, ${T}, ${F}] → [${B}, ${T}, ${D}]`, col: "#ffa657", d: `占用整层 <b>~67% 参数</b>！先把特征展开到 ${F} 维高维空间门控筛选，再压回 ${D} 维——常被看作模型“事实记忆库”。` },
+    { name: "7. 残差相加 (Add)", shape: `x + ffn_out → [${B}, ${T}, ${D}]`, col: "#e3b341", d: "一层 Block 结束，形状保持完全不变 <code>[B, T, D]</code>，可直接循环堆叠 L 层！" },
+    { name: "8. Final Norm + LM Head", shape: `[${B}, ${T}, ${D}] → logits [${B}, ${T}, V]`, col: "#d2a8ff", d: "最后一层线性投影到词表大小 V（如 152,064），再过 Softmax / 采样输出下一个 Token。" },
+  ];
+}
+
+function render() {
+  const B = +document.getElementById("bS").value;
+  const T = +document.getElementById("tS").value;
+  const D = +document.getElementById("dS").value;
+  const L = +document.getElementById("lS").value;
+  document.getElementById("bV").textContent = B;
+  document.getElementById("tV").textContent = T;
+  document.getElementById("dV").textContent = D;
+  document.getElementById("lV").textContent = L;
+
+  const F = Math.round(D * 2.667 / 256) * 256;
+  const attnP = 4 * D * D;           // Q,K,V,O approx (MHA)
+  const ffnP = 3 * D * F;            // SwiGLU 3 matrices
+  const totB = L * (attnP + ffnP) / 1e9;
+  document.getElementById("pAttn").textContent = (attnP / 1e6).toFixed(1) + "M";
+  document.getElementById("pFfn").textContent = (ffnP / 1e6).toFixed(1) + "M";
+  document.getElementById("pTot").textContent = totB.toFixed(2) + "B";
+
+  const steps = getSteps(B, T, D);
+  document.getElementById("blockFlow").innerHTML = steps.map((s, i) => `
+    <button type="button" data-i="${i}" style="text-align:left;padding:9px 12px;border-radius:8px;cursor:pointer;
+      background:${i===sel?'rgba(88,166,255,0.18)':'var(--card2)'};
+      border:1px solid ${i===sel?'#e3b341':'var(--line)'};color:var(--fg);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <b style="font-size:.86rem;color:${s.col}">${s.name}</b>
+      <span style="font-family:monospace;font-size:.75rem;color:var(--muted)">${s.shape}</span>
+    </button>
+  `).join("");
+  document.querySelectorAll("[data-i]").forEach(b => b.onclick = () => { sel = +b.dataset.i; render(); });
+
+  const cur = steps[sel];
+  document.getElementById("blockDetail").innerHTML = `
+    <div style="font-size:1rem;font-weight:700;color:${cur.col};margin-bottom:6px">${cur.name}</div>
+    <div style="margin-bottom:8px">Shape 变化：<span class="formula">${cur.shape}</span></div>
+    <div style="color:#c9d1d9">${cur.d}</div>`;
+}
+
+["bS","tS","dS","lS"].forEach(id => document.getElementById(id).addEventListener("input", render));
+render();
+</script>
+</body>
+</html>

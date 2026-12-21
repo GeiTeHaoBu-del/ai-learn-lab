@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>N6 · Constrained JSON Decoding 语法掩码沙盒</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<nav class="site-nav"></nav>
+<main class="wrap">
+  <section class="hero">
+    <div class="btn-row" style="margin-bottom:6px">
+      <span class="badge s1">新增拼图 · N6</span>
+      <span class="badge">对应概念：c85</span>
+    </div>
+    <h1>Constrained JSON Decoding（FSM 语法掩码）</h1>
+    <p>为什么开启 Structured Output 后大模型能 <b>100% 输出合法 JSON、从不带废话</b>？因为每一步采样前，有限状态机（FSM）直接把<b>不合法 Token 的 logit 强行设成 −∞</b>！</p>
+  </section>
+
+  <div class="panel" style="margin-bottom:14px">
+    <div class="btn-row" style="justify-content:space-between;margin-bottom:10px">
+      <div class="btn-row">
+        <button class="btn primary sm" id="nextBtn">⏭ 采样并推进 1 个 Token</button>
+        <button class="btn sm" id="resetBtn">🔄 重置</button>
+      </div>
+      <span id="fsmState" class="badge info">当前状态：START</span>
+    </div>
+    <div style="font-family:ui-monospace,Consolas,monospace;font-size:.95rem;background:#0b0f14;padding:12px;border-radius:8px;border:1px solid var(--line);margin-bottom:12px">
+      <span style="color:#8b949e">已生成 JSON：</span><span id="outJson" style="color:#7ee787;font-weight:700"></span><span style="color:#e3b341">▌</span>
+    </div>
+    <b style="font-size:.88rem;display:block;margin-bottom:8px">当前词表候选 Token（红叉 = 被语法掩码置为 −∞，概率直接归 0！）</b>
+    <div id="candBox" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:7px"></div>
+  </div>
+
+  <div class="code-panel">
+    <div class="code-head"><span>对应核心代码（Logit Masking for Structured Output）</span><span>Python</span></div>
+    <pre>allowed_ids = fsm.get_valid_token_ids(state)   # 当前语法合法的 token
+mask = torch.full_like(logits, float('-inf'))
+mask[allowed_ids] = 0.0
+probs = torch.softmax(logits + mask, dim=-1)   # 非法 token 概率精确为 0!
+next_tok = torch.multinomial(probs, 1)</pre>
+  </div>
+
+  <footer>
+    <a href="scaling-distributed.html">← 上一个：N5 Scaling & 分布式</a> · <a href="../index.html">返回工作台首页 →</a>
+  </footer>
+</main>
+
+<script src="../assets/shell.js"></script>
+<script>
+const STEPS = [
+  { state: "EXPECT_OPEN_BRACE", pick: "{", cands: [["{", 0.35, true], ["好的", 0.42, false], ["```json", 0.18, false], ["null", 0.05, false]] },
+  { state: "EXPECT_KEY", pick: '"tool"', cands: [['"tool"', 0.72, true], ['"foo"', 0.08, false], ['123', 0.12, false], ['}', 0.08, false]] },
+  { state: "EXPECT_COLON", pick: ":", cands: [[":", 0.85, true], ["=", 0.09, false], [",", 0.04, false], [" ", 0.02, false]] },
+  { state: "EXPECT_ENUM_VALUE", pick: '"search"', cands: [['"search"', 0.61, true], ['"calc"', 0.22, true], ['"delete_all"', 0.11, false], ['123', 0.06, false]] },
+  { state: "EXPECT_COMMA_OR_END", pick: ",", cands: [[",", 0.74, true], ["}", 0.16, true], [";", 0.06, false], ["\n废话", 0.04, false]] },
+  { state: "EXPECT_KEY_QUERY", pick: '"q"', cands: [['"q"', 0.80, true], ['"extra"', 0.14, false], ['}', 0.06, false]] },
+  { state: "EXPECT_COLON", pick: ":", cands: [[":", 0.90, true], ["=", 0.10, false]] },
+  { state: "EXPECT_STRING", pick: '"天气"', cands: [['"天气"', 0.78, true], ["true", 0.12, false], ["[", 0.10, false]] },
+  { state: "EXPECT_CLOSE", pick: "}", cands: [["}", 0.88, true], [",", 0.07, false], ["。", 0.05, false]] },
+];
+let idx = 0, out = "";
+function render() {
+  if (idx >= STEPS.length) {
+    document.getElementById("fsmState").textContent = "状态：ACCEPT ✓（100% 合法 JSON）";
+    document.getElementById("outJson").textContent = out;
+    document.getElementById("candBox").innerHTML = `<div style="color:#7ee787;font-size:.86rem">🎉 生成完成！所有非法废话与越权枚举均在 Softmax 前被 −∞ 彻底拦截。</div>`;
+    return;
+  }
+  const s = STEPS[idx];
+  document.getElementById("fsmState").textContent = `状态：${s.state}`;
+  document.getElementById("outJson").textContent = out;
+  document.getElementById("candBox").innerHTML = s.cands.map(([tok, p, ok]) => `
+    <div style="padding:8px 10px;border-radius:7px;font-family:monospace;font-size:.8rem;
+      background:${ok?'rgba(126,231,135,0.14)':'rgba(248,81,73,0.08)'};
+      border:1px solid ${ok?'#7ee787':'rgba(248,81,73,0.35)'};opacity:${ok?1:0.55}">
+      <div style="font-weight:700;color:${ok?'#e6edf3':'#f85149'}">${ok?'✓':'✕'} ${tok}</div>
+      <div style="font-size:.72rem;color:var(--muted)">${ok?`原概率 ${(p*100).toFixed(0)}% (保留)`:`logit → −∞ (0%)`}</div>
+    </div>`).join("");
+}
+document.getElementById("nextBtn").onclick = () => {
+  if (idx >= STEPS.length) return;
+  out += (idx === 1 || idx === 5 ? " " : "") + STEPS[idx].pick;
+  idx++; render();
+};
+document.getElementById("resetBtn").onclick = () => { idx = 0; out = ""; render(); };
+render();
+</script>
+</body>
+</html>

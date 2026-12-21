@@ -101,3 +101,38 @@ canvas{display:block;width:100%;border-radius:10px;background:#0b0f14;border:1px
 svg.diagram{display:block;width:100%;height:auto;border-radius:10px;background:#0b0f14;border:1px solid var(--line)}
 
 footer{margin-top:36px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:.82rem;text-align:center}
+
+/* Unified drawer, code panel, and check-in strip */
+.drawer-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:90;display:none}
+.drawer-backdrop.open{display:block}
+.lab-drawer{position:fixed;top:0;right:-360px;width:min(340px,88vw);height:100vh;background:#0f141b;
+  border-left:1px solid var(--line);z-index:100;display:flex;flex-direction:column;transition:right .22s ease;overflow:hidden}
+.lab-drawer.open{right:0}
+.drawer-head{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.drawer-body{padding:12px;overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:8px}
+.drawer-search{width:100%;background:var(--card);border:1px solid var(--line);color:var(--fg);padding:8px 10px;border-radius:8px;font-size:.84rem;outline:none}
+.drawer-group{font-size:.74rem;color:var(--muted);font-weight:700;margin:8px 4px 2px;text-transform:uppercase;letter-spacing:.04em}
+.drawer-item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;
+  background:var(--card);border:1px solid transparent;color:var(--fg);font-size:.82rem;text-decoration:none}
+.drawer-item:hover{border-color:#58a6ff;text-decoration:none}
+.drawer-item.active{border-color:#e3b341;background:rgba(227,179,65,.12);color:#e3b341}
+.drawer-item .di-id{font-family:monospace;font-size:.72rem;color:#79c0ff;background:var(--card2);padding:1px 6px;border-radius:4px;flex-shrink:0}
+
+.code-panel{background:#0b0f14;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:12px}
+.code-head{display:flex;justify-content:space-between;align-items:center;padding:7px 12px;background:var(--card2);
+  border-bottom:1px solid var(--line);font-size:.78rem;color:var(--muted);font-family:monospace}
+.code-panel pre{margin:0;padding:12px;overflow-x:auto;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;
+  font-size:.8rem;line-height:1.55;color:#e6edf3;tab-size:4}
+.checkin-bar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;
+  background:rgba(46,160,67,.08);border:1px solid rgba(46,160,67,.3);border-radius:10px;padding:10px 14px;margin-top:14px}
+.checkin-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.checkin-chip{border:1px solid var(--line);background:var(--card2);color:var(--fg);border-radius:999px;
+  padding:4px 10px;font-size:.76rem;cursor:pointer;font-family:monospace}
+.checkin-chip.done{background:var(--done);border-color:var(--done);color:#fff}
+.checkin-chip.doing{background:var(--doing);border-color:var(--doing);color:#fff}
+.note-box{margin-top:12px;display:flex;flex-direction:column;gap:6px}
+.note-box textarea{width:100%;min-height:70px;background:#0b0f14;border:1px solid var(--line);color:var(--fg);
+  border-radius:8px;padding:9px;font-size:.83rem;font-family:inherit;resize:vertical}
+.formula{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;background:var(--card2);padding:2px 6px;border-radius:5px;color:#79c0ff;font-size:.84em}
+.heatmap-grid{display:grid;gap:2px;margin-top:6px}
+.hm-cell{aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;font-size:.68rem;font-family:monospace;border-radius:3px}

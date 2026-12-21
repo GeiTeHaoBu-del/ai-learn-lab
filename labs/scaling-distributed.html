@@ -3,132 +3,108 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>N5 · Chinchilla Scaling Laws 与分布式并行 (DP/TP/PP/ZeRO)</title>
+<title>N5 · 3D WebGL Scaling Laws & 分布式 GPU 机架</title>
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
 <nav class="site-nav"></nav>
-<main class="wrap">
-  <section class="hero">
-    <div class="btn-row" style="margin-bottom:6px">
-      <span class="badge s1">新增拼图 · N5</span>
+<main class="wrap" style="max-width:1360px">
+  <section class="hero" style="padding:14px 18px;margin-bottom:10px">
+    <div class="btn-row" style="margin-bottom:4px">
+      <span class="badge s1">3D WebGL 机架 · N5</span>
       <span class="badge">对应概念：c60 / c66</span>
     </div>
-    <h1>Chinchilla Scaling Laws & 分布式并行 GPU 切分</h1>
-    <p>上半部分固定总算力 <code>C ≈ 6·N·D</code> 找最优参数/数据配比；下半部分切换 <b>DP / ZeRO-1/2/3 / TP / PP</b>，直观看到 4 张显卡里每张卡到底存了什么！</p>
+    <h1 style="margin:4px 0 2px;font-size:1.3rem">3D Chinchilla Scaling 损失曲线墙 & 4×GPU 分布式显存机架</h1>
+    <p style="font-size:.86rem">后墙展示固定算力 <code>C=1e23</code> 下的 <b>Hoffmann 2022 损失曲线</b>；前排 <b>4 座立体 GPU 刀片塔</b> 实时切换 <b>DP / ZeRO-1/2/3 / TP / PP</b> 显存切分！</p>
   </section>
 
-  <div class="panel" style="margin-bottom:14px">
-    <h3 style="margin:0 0 8px;font-size:1rem">1. Chinchilla 算力最优配比 (固定算力预算 C = 1e23 FLOPs)</h3>
-    <div class="ctrl-group">
-      <div class="ctrl-label"><span>分配给参数量 N (B)</span><b id="nVal">7B → 训练 2.38T tokens</b></div>
+  <div id="stageMount"></div>
+
+  <div class="panel" style="margin-top:12px">
+    <div class="ctrl-group" style="margin-bottom:10px">
+      <div class="ctrl-label"><span>参数量 N (B)（固定总算力 C=1e23）</span><b id="nVal">28B</b></div>
       <input type="range" id="nSlider" min="1" max="175" value="28">
     </div>
-    <canvas id="scCanvas"></canvas>
-    <div id="scNote" style="margin-top:6px;font-size:.83rem;color:var(--muted)"></div>
-  </div>
-
-  <div class="panel">
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
-      <h3 style="margin:0;font-size:1rem">2. 4 张 GPU 显存分片可视化（70B 模型为例）</h3>
-      <div class="btn-row" id="parBtns">
-        <button class="btn sm active" data-p="dp">DP (全复制)</button>
-        <button class="btn sm" data-p="z1">ZeRO-1 (切优化器)</button>
-        <button class="btn sm" data-p="z2">ZeRO-2 (+切梯度)</button>
-        <button class="btn sm" data-p="z3">ZeRO-3 (+切参数)</button>
-        <button class="btn sm" data-p="tp">TP 张量并行</button>
-        <button class="btn sm" data-p="pp">PP 流水线并行</button>
-      </div>
+    <div class="btn-row" id="parBtns" style="margin-bottom:8px">
+      <button class="btn sm active" data-p="dp">DP 全复制</button>
+      <button class="btn sm" data-p="z1">ZeRO-1 切优化器</button>
+      <button class="btn sm" data-p="z2">ZeRO-2 +切梯度</button>
+      <button class="btn sm" data-p="z3">ZeRO-3 +切参数</button>
+      <button class="btn sm" data-p="tp">TP 张量并行</button>
+      <button class="btn sm" data-p="pp">PP 流水线并行</button>
     </div>
-    <div id="gpuGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px"></div>
-    <div id="parDesc" style="margin-top:10px;font-size:.84rem;color:#c9d1d9;background:#0b0f14;padding:10px;border-radius:8px;border:1px solid var(--line)"></div>
+    <div id="parDesc" style="font-size:.84rem;color:#c9d1d9;background:#0b0f14;padding:8px 10px;border-radius:8px;border:1px solid var(--line)"></div>
   </div>
 
   <footer>
-    <a href="bpe-tokenizer.html">← 上一个：N4 BPE 分词</a> · <a href="constrained-json.html">下一个：N6 JSON 语法掩码 →</a>
+    <a href="bpe-tokenizer.html">← 上一个：N4 3D BPE 分词</a> · <a href="constrained-json.html">下一个：N6 3D JSON 语法掩码 →</a>
   </footer>
 </main>
 
+<script src="../assets/gl3d.js"></script>
 <script src="../assets/shell.js"></script>
 <script>
-const C_BUDGET = 1e23; // ~ 6*N*D
-function chinLoss(N, D) {
-  // Hoffmann et al. 2022 parametric scaling law
-  return 1.69 + 406.4 / Math.pow(N, 0.34) + 410.7 / Math.pow(D, 0.28);
-}
-
-function renderScaling() {
-  const nb = +document.getElementById("nSlider").value;
-  const N = nb * 1e9;
-  const D = C_BUDGET / (6 * N);
-  const ratio = D / N;
-  const loss = chinLoss(N, D);
-  document.getElementById("nVal").textContent = `${nb}B 参数 ｜ D=${(D/1e12).toFixed(2)}T tokens ｜ D/N=${ratio.toFixed(1)}`;
-  document.getElementById("scNote").innerHTML =
-    ratio > 12 && ratio < 30
-      ? `<span style="color:#7ee787">✓ 处于 Chinchilla 最优区间（约 20 tokens / 参数），预测损失 L = ${loss.toFixed(3)}</span>`
-      : ratio <= 12
-        ? `<span style="color:#f85149">⚠️ 参数过大、训练不足（GPT-3 类风格），损失偏高 L = ${loss.toFixed(3)}</span>`
-        : `<span style="color:#ffa657">ℹ 过训练小模型（LLaMA/Qwen 风格，推理更便宜！），损失 L = ${loss.toFixed(3)}</span>`;
-
-  const c = document.getElementById("scCanvas");
-  const { ctx, w, h } = window.setupDprCanvas(c, 780, 190);
-  ctx.clearRect(0, 0, w, h);
-  const padL = 44, padR = 16, padT = 18, padB = 26;
-  const pw = w - padL - padR, ph = h - padT - padB;
-  ctx.strokeStyle = "#30363d";
-  ctx.beginPath(); ctx.moveTo(padL, padT); ctx.lineTo(padL, h - padB); ctx.lineTo(w - padR, h - padB); ctx.stroke();
-
-  const pts = [];
-  let minL = 9, maxL = 0;
-  for (let i = 1; i <= 175; i++) {
-    const ni = i * 1e9, di = C_BUDGET / (6 * ni), li = chinLoss(ni, di);
-    pts.push({ i, li });
-    if (li < minL) minL = li;
-    if (li > maxL) maxL = li;
-  }
-  ctx.strokeStyle = "#58a6ff"; ctx.lineWidth = 2.4; ctx.beginPath();
-  pts.forEach((p, idx) => {
-    const x = padL + ((p.i - 1) / 174) * pw;
-    const y = padT + ph - ((p.li - minL) / (maxL - minL + 0.01)) * ph;
-    idx === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
-  });
-  ctx.stroke();
-
-  const cx = padL + ((nb - 1) / 174) * pw;
-  const cy = padT + ph - ((loss - minL) / (maxL - minL + 0.01)) * ph;
-  ctx.beginPath(); ctx.arc(cx, cy, 6, 0, Math.PI * 2); ctx.fillStyle = "#e3b341"; ctx.fill();
-  ctx.fillStyle = "#8b949e"; ctx.font = "10.5px monospace";
-  ctx.fillText("1B (过训练)", padL, h - 8);
-  ctx.fillText("175B (训练不足)", w - 95, h - 8);
-}
-
+const C_BUDGET = 1e23;
+const chinLoss = (N, D) => 1.69 + 406.4 / Math.pow(N, 0.34) + 410.7 / Math.pow(D, 0.28);
 const PAR = {
-  dp: { desc: "<b>DP（普通数据并行）</b>：每张卡都完整放 100% 权重、梯度、优化器状态，极其耗显存。", cards: i => ["权重 100% (140G)", "梯度 100% (140G)", "AdamW 状态 100% (840G)"] },
-  z1: { desc: "<b>ZeRO-1</b>：仅把最占显存的 AdamW 优化器状态切 4 份（每卡只存 1/4），通信量几乎不增加。", cards: i => ["权重 100%", "梯度 100%", `优化器分片 #${i} (25%)`] },
-  z2: { desc: "<b>ZeRO-2</b>：再把梯度也切 4 份，每卡只保留负责那部分的梯度与优化器。", cards: i => ["权重 100%", `梯度分片 #${i} (25%)`, `优化器分片 #${i} (25%)`] },
-  z3: { desc: "<b>ZeRO-3 / FSDP</b>：权重、梯度、优化器全部切 4 份！前向/反向按层 AllGather 临时拼全再释放，显存降为 1/4。", cards: i => [`权重分片 #${i} (25%)`, `梯度分片 #${i} (25%)`, `优化器分片 #${i} (25%)`] },
-  tp: { desc: "<b>TP（张量并行）</b>：把单个 Linear 矩阵横切/竖切分到 4 卡同步算，要求极高卡间带宽（NVLink）。", cards: i => [`每层矩阵第 ${i}/4 切块`, "AllReduce 同步激活", "单层显存 ÷ 4"] },
-  pp: { desc: "<b>PP（流水线并行）</b>：80 层模型按层数切给 4 卡（每卡 20 层），仅在边界传激活值，适合跨机器节点。", cards: i => [`第 ${(i-1)*20+1}–${i*20} 层`, "仅传边界激活", "易产生流水气泡"] },
+  dp: { w:1.0, g:1.0, o:1.0, desc:"DP：每卡完整复制 100% 权重、梯度与 AdamW 优化器状态（显存最高）" },
+  z1: { w:1.0, g:1.0, o:0.25, desc:"ZeRO-1：把最臃肿的 AdamW 状态切 4 份，每卡只存 25%" },
+  z2: { w:1.0, g:0.25, o:0.25, desc:"ZeRO-2：权重全存，梯度与优化器均切 4 份" },
+  z3: { w:0.25, g:0.25, o:0.25, desc:"ZeRO-3 / FSDP：权重/梯度/优化器全切 4 份，显存暴降到 1/4！" },
+  tp: { w:0.25, g:0.25, o:0.25, desc:"TP 张量并行：把单个大矩阵切 4 块同步计算（需 NVLink 高带宽）" },
+  pp: { w:0.25, g:0.25, o:0.25, desc:"PP 流水线并行：80 层切 4 段（每卡 20 层），跨机节点友好" },
 };
-let curP = "dp";
-function renderPar() {
+let curP = "dp", nb = 28;
+function upd() {
+  nb = +document.getElementById("nSlider").value;
+  const N = nb * 1e9, D = C_BUDGET / (6 * N), ratio = D / N, loss = chinLoss(N, D);
+  document.getElementById("nVal").textContent = `${nb}B ｜ D=${(D/1e12).toFixed(2)}T ｜ D/N=${ratio.toFixed(1)} ｜ Loss=${loss.toFixed(3)}`;
+  document.getElementById("parDesc").innerHTML = PAR[curP].desc;
   document.querySelectorAll("#parBtns button").forEach(b => b.classList.toggle("active", b.dataset.p === curP));
-  const info = PAR[curP];
-  document.getElementById("gpuGrid").innerHTML = [1,2,3,4].map(i => `
-    <div style="background:#0b0f14;border:1px solid #30363d;border-radius:9px;padding:10px">
-      <b style="color:#7ee787;font-size:.86rem">GPU ${i-1}</b>
-      <div style="margin-top:6px;display:flex;flex-direction:column;gap:4px;font-size:.77rem;font-family:monospace">
-        ${info.cards(i).map(t => `<span style="padding:3px 6px;border-radius:4px;background:rgba(88,166,255,0.14);border:1px solid rgba(88,166,255,0.3)">${t}</span>`).join("")}
-      </div>
-    </div>
-  `).join("");
-  document.getElementById("parDesc").innerHTML = info.desc;
 }
 
-document.getElementById("nSlider").addEventListener("input", renderScaling);
-document.querySelectorAll("#parBtns button").forEach(b => b.onclick = () => { curP = b.dataset.p; renderPar(); });
-renderScaling(); renderPar();
+createGL3DStage(document.getElementById("stageMount"), {
+  yaw: -0.42, pitch: 0.34, dist: 560, height: "clamp(380px,54vh,520px)",
+  onFrame(g) {
+    const baseY = -90;
+    g.grid(250, 155, 42, baseY, [0.22, 0.4, 0.68], 0.2);
+
+    // Back wall: Hoffmann Chinchilla loss ribbon
+    const S = 44; let minL = 9, maxL = 0; const ls = [];
+    for (let i = 0; i <= S; i++) {
+      const ni = (1 + i / S * 174) * 1e9;
+      const li = chinLoss(ni, C_BUDGET / (6 * ni));
+      ls.push(li); if (li < minL) minL = li; if (li > maxL) maxL = li;
+    }
+    for (let i = 0; i < S; i++) {
+      const x1 = -195 + (i/S)*390, x2 = -195 + ((i+1)/S)*390;
+      const h1 = 22 + ((ls[i]-minL)/(maxL-minL+0.01))*110;
+      const h2 = 22 + ((ls[i+1]-minL)/(maxL-minL+0.01))*110;
+      g.quad(x1, baseY, -100, x2, baseY, -100, x2, baseY+h2, -100, x1, baseY+h1, -100, 0.28, 0.62, 1.0, 0.55);
+    }
+    const curL = chinLoss(nb*1e9, C_BUDGET/(6*nb*1e9));
+    const mx = -195 + ((nb-1)/174)*390;
+    const mh = 22 + ((curL-minL)/(maxL-minL+0.01))*110;
+    g.box(mx, baseY + mh, -100, 16, 16, 16, 0.98, 0.85, 0.24, 1);
+    g.label(`N=${nb}B L=${curL.toFixed(2)}`, mx, baseY + mh + 42, -118, "#e3b341");
+
+    // Front 4×GPU rack memory towers (Weight blue, Grad amber, AdamW Optimizer red)
+    const p = PAR[curP];
+    for (let i = 0; i < 4; i++) {
+      const x = -135 + i * 90;
+      const hW = p.w * 28, hG = p.g * 28, hO = p.o * 84;
+      g.box(x, baseY + hW / 2, 26, 54, hW, 44, 0.24, 0.62, 1.0, 0.92);
+      g.box(x, baseY + hW + hG / 2 + 2, 26, 54, hG, 44, 0.98, 0.62, 0.22, 0.92);
+      g.box(x, baseY + hW + hG + hO / 2 + 4, 26, 54, hO, 44, 0.98, 0.28, 0.32, 0.88);
+      g.label(`GPU ${i}`, x, baseY + hW + hG + hO + 28, 26, "#7ee787", curP==="pp"?`层 ${i*20+1}-${(i+1)*20}`:`占比 ${Math.round((hW+hG+hO)/140*100)}%`);
+    }
+    g.label("红=AdamW 状态  ｜  橙=梯度  ｜  蓝=权重", 0, baseY + 12, 92, "#79c0ff");
+  }
+});
+
+document.getElementById("nSlider").addEventListener("input", upd);
+document.querySelectorAll("#parBtns button").forEach(b => b.onclick = () => { curP = b.dataset.p; upd(); });
+upd();
 </script>
 </body>
 </html>

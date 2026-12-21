@@ -3,193 +3,60 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>A10 · 真 DDPM 扩散方程与 Flow Matching</title>
+<title>A10 · 3D DDPM 扩散粒子云加噪/去噪</title>
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
 <nav class="site-nav"></nav>
-<main class="wrap">
-  <section class="hero">
-    <div class="btn-row" style="margin-bottom:6px">
-      <span class="badge s1">真公式重做 · A10</span>
-      <span class="badge">对应概念：c69 / c70</span>
-    </div>
-    <h1>真 DDPM 方差保持扩散方程 & 噪声调度曲线</h1>
-    <p>使用真实 DDPM 前向闭式方程 <code>x_t = √ᾱ_t · x₀ + √(1 − ᾱ_t) · ε</code>，支持切换 <b>Linear vs Cosine 噪声调度</b> 与 <b>Flow Matching 直线插值</b>，并实时绘制 <code>ᾱ_t</code> 信号保留率曲线！</p>
+<main class="wrap" style="max-width:1320px">
+  <section class="hero" style="padding:14px 18px;margin-bottom:10px">
+    <span class="badge s1">3D WebGL 真公式 · A10</span>
+    <h1 style="margin:4px 0 2px;font-size:1.3rem">3D DDPM 扩散粒子云：√ᾱ·x₀ + √(1−ᾱ)·ε</h1>
+    <p style="font-size:.86rem">拖动时间步 <code>t</code>（或点反向生成），看 <b>400 颗 3D 发光体素</b> 从一团标准高斯噪声球一步步收敛雕琢成 3D 环面（Torus）！</p>
   </section>
-
-  <div class="panel" style="margin-bottom:14px">
-    <div class="btn-row" style="justify-content:space-between;margin-bottom:10px">
-      <div class="btn-row">
-        <button class="btn sm active" data-sch="linear">DDPM Linear β</button>
-        <button class="btn sm" data-sch="cosine">DDPM Cosine (更平滑)</button>
-        <button class="btn sm" data-sch="flow">Flow Matching (直线路径)</button>
-      </div>
-      <div class="btn-row">
-        <button class="btn primary sm" id="genBtn">▶ 播放去噪 (t=100→0)</button>
-      </div>
-    </div>
-    <div class="ctrl-group" style="margin:0">
-      <div class="ctrl-label"><span>时间步 t (T = 100)</span><b id="tVal">t = 0</b></div>
-      <input type="range" id="tSlider" min="0" max="100" value="0">
-    </div>
-    <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-top:10px">
-      <div class="kpi ce"><div class="k-lbl">信号系数 (√ᾱ_t 或 1−t)</div><div class="k-val" id="sigK">1.000</div></div>
-      <div class="kpi mse"><div class="k-lbl">噪声系数 (√(1−ᾱ_t) 或 t)</div><div class="k-val" id="noiK">0.000</div></div>
-      <div class="kpi"><div class="k-lbl">方差总和 (sig² + noi²)</div><div class="k-val" style="color:#79c0ff" id="varSum">1.000</div></div>
+  <div id="stageMount"></div>
+  <div class="panel" style="margin-top:12px">
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+      <div class="ctrl-group" style="flex:1;min-width:200px;margin:0"><div class="ctrl-label"><span>时间步 t (0=清晰结构, 100=纯噪声)</span><b id="tV">t = 45</b></div><input type="range" id="tS" min="0" max="100" value="45"></div>
+      <button class="btn primary sm" id="genBtn">▶ 反向生成 (100 → 0)</button>
+      <button class="btn sm" id="noiBtn">加噪 (0 → 100)</button>
     </div>
   </div>
-
-  <div class="lab-grid">
-    <div class="panel" style="text-align:center">
-      <b style="font-size:.92rem;display:block;margin-bottom:8px">实时样本 x_t（方差严格保持）</b>
-      <canvas id="imgCanvas" style="max-width:260px;margin:0 auto"></canvas>
-    </div>
-    <div class="panel">
-      <b style="font-size:.92rem;display:block;margin-bottom:8px">信号保留率（绿）vs 噪声占比（橙）曲线</b>
-      <canvas id="schedCanvas"></canvas>
-    </div>
-  </div>
-
-  <div class="code-panel">
-    <div class="code-head"><span>对应核心代码（DDPM Training Loss）</span><span>PyTorch</span></div>
-    <pre>t = torch.randint(0, T, (B,))
-eps = torch.randn_like(x0)                          # 标准高斯噪声
-a_bar = alpha_bars[t][:, None, None, None]
-xt = torch.sqrt(a_bar) * x0 + torch.sqrt(1 - a_bar) * eps
-pred_eps = unet_or_dit(xt, t)                       # 预测加进去的噪声!
-loss = F.mse_loss(pred_eps, eps)</pre>
-  </div>
-
-  <footer>
-    <a href="moe-router.html">← 上一个：A9 MoE 路由</a> · <a href="rlhf-dpo-grpo.html">下一个：A11 对齐数学沙盘 →</a>
-  </footer>
+  <footer><a href="jepa.html">← S11 3D JEPA</a> · <a href="optimizers.html">下一个：A3 3D 峡谷赛跑 →</a></footer>
 </main>
-
+<script src="../assets/gl3d.js"></script>
 <script src="../assets/shell.js"></script>
 <script>
-const S = 32, T = 100;
-const x0 = new Float32Array(S * S * 3);
-const eps = new Float32Array(S * S * 3);
-
-function gauss() {
-  let u = 0, v = 0; while (u === 0) u = Math.random(); while (v === 0) v = Math.random();
-  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+const COUNT = 380, X0 = [], EPS = [];
+function g0(){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+for (let i = 0; i < COUNT; i++) {
+  const u = (i / COUNT) * Math.PI * 2 * 13, v = (i / COUNT) * Math.PI * 2;
+  const R = 105, r = 34;
+  X0.push([(R + r*Math.cos(u))*Math.cos(v), r*Math.sin(u), (R + r*Math.cos(u))*Math.sin(v)]);
+  EPS.push([g0()*95, g0()*95, g0()*95]);
 }
-for (let y = 0; y < S; y++) {
-  for (let x = 0; x < S; x++) {
-    const i = (y * S + x) * 3;
-    const dist = Math.hypot(x - 15.5, y - 15.5);
-    let r = -0.82, g = -0.78, b = -0.68; // normalized to [-1, 1]
-    if (dist < 11.2) { r = 0.96; g = 0.56; b = -0.52; }
-    if (Math.hypot(x - 11.5, y - 12.2) < 1.8 || Math.hypot(x - 19.5, y - 12.2) < 1.8) { r = -0.85; g = -0.85; b = -0.75; }
-    if (dist > 5 && dist < 7 && y > 17) { r = -0.85; g = -0.85; b = -0.75; }
-    x0[i] = r; x0[i+1] = g; x0[i+2] = b;
-    eps[i] = gauss(); eps[i+1] = gauss(); eps[i+2] = gauss();
-  }
-}
-
-function getAlphaBars(kind) {
-  if (kind === "linear") {
-    const arr = []; let prod = 1;
-    for (let t = 0; t <= T; t++) {
-      const beta = 0.0005 + (t / T) * 0.14;
-      prod *= (1 - beta);
-      arr.push(prod);
+let timer = null;
+const ab = t => Math.cos(((t/100+0.008)/1.008)*Math.PI/2)**2;
+createGL3DStage(document.getElementById("stageMount"), {
+  yaw: -0.35, pitch: 0.38, dist: 460, height: "clamp(380px,54vh,520px)",
+  onFrame(g, time) {
+    g.grid(260, 260, 50, -110);
+    g.setCamera({ yaw: -0.35 + Math.sin(time * 0.25) * 0.25 });
+    const t = +document.getElementById("tS").value;
+    document.getElementById("tV").textContent = `t = ${t} (√ᾱ=${Math.sqrt(ab(t)).toFixed(2)})`;
+    const sig = Math.sqrt(ab(t)), noi = Math.sqrt(1 - ab(t));
+    for (let i = 0; i < COUNT; i++) {
+      const px = sig*X0[i][0] + noi*EPS[i][0];
+      const py = sig*X0[i][1] + noi*EPS[i][1];
+      const pz = sig*X0[i][2] + noi*EPS[i][2];
+      const mix = t / 100;
+      g.box(px, py, pz, 7.5, 7.5, 7.5, 0.34+0.62*mix, 0.85-0.4*mix, 0.55+0.4*mix, 0.92);
     }
-    return arr;
-  } else if (kind === "cosine") {
-    const s = 0.008;
-    const f = t => Math.cos(((t / T + s) / (1 + s)) * Math.PI / 2) ** 2;
-    const f0 = f(0);
-    return Array.from({length: T + 1}, (_, t) => Math.max(0.0001, f(t) / f0));
+    g.label(`DDPM 粒子分布 (t=${t})`, 0, 145, 0, t>60?"#ffa657":"#7ee787", "x_t = √ᾱ_t·x₀ + √(1−ᾱ_t)·ε");
   }
-  return Array.from({length: T + 1}, (_, t) => (1 - t / T) ** 2); // Flow Matching reference
-}
-
-let sch = "linear", timer = null;
-
-function getCoeffs(t) {
-  if (sch === "flow") {
-    const tn = t / T;
-    return { sig: 1 - tn, noi: tn };
-  }
-  const ab = getAlphaBars(sch)[t];
-  return { sig: Math.sqrt(ab), noi: Math.sqrt(1 - ab) };
-}
-
-function render() {
-  const t = +document.getElementById("tSlider").value;
-  document.getElementById("tVal").textContent = `t = ${t} / ${T}`;
-  const { sig, noi } = getCoeffs(t);
-  document.getElementById("sigK").textContent = sig.toFixed(3);
-  document.getElementById("noiK").textContent = noi.toFixed(3);
-  document.getElementById("varSum").textContent = (sig*sig + noi*noi).toFixed(3);
-
-  const imgC = document.getElementById("imgCanvas");
-  const { ctx, w } = window.setupDprCanvas(imgC, 256, 256);
-  const cell = w / S;
-  for (let y = 0; y < S; y++) {
-    for (let x = 0; x < S; x++) {
-      const i = (y * S + x) * 3;
-      const toRGB = v => Math.max(0, Math.min(255, Math.round((v + 1) * 127.5)));
-      const r = toRGB(sig * x0[i] + noi * eps[i]);
-      const g = toRGB(sig * x0[i+1] + noi * eps[i+1]);
-      const b = toRGB(sig * x0[i+2] + noi * eps[i+2]);
-      ctx.fillStyle = `rgb(${r},${g},${b})`;
-      ctx.fillRect(x * cell, y * cell, cell, cell);
-    }
-  }
-
-  const sc = document.getElementById("schedCanvas");
-  const { ctx: sctx, w: sw, h: sh } = window.setupDprCanvas(sc, 460, 256);
-  sctx.clearRect(0, 0, sw, sh);
-  const padL = 36, padR = 14, padT = 20, padB = 26;
-  const pw = sw - padL - padR, ph = sh - padT - padB;
-  sctx.strokeStyle = "#30363d";
-  sctx.beginPath(); sctx.moveTo(padL, padT); sctx.lineTo(padL, sh - padB); sctx.lineTo(sw - padR, sh - padB); sctx.stroke();
-
-  const plot = (fn, col) => {
-    sctx.strokeStyle = col; sctx.lineWidth = 2.4; sctx.beginPath();
-    for (let k = 0; k <= T; k++) {
-      const v = fn(k);
-      const x = padL + (k / T) * pw;
-      const y = padT + ph - v * ph;
-      k === 0 ? sctx.moveTo(x, y) : sctx.lineTo(x, y);
-    }
-    sctx.stroke();
-  };
-  plot(k => getCoeffs(k).sig, "#7ee787");
-  plot(k => getCoeffs(k).noi, "#ffa657");
-  const cx = padL + (t / T) * pw;
-  sctx.strokeStyle = "#e3b341"; sctx.setLineDash([4,4]);
-  sctx.beginPath(); sctx.moveTo(cx, padT); sctx.lineTo(cx, sh - padB); sctx.stroke();
-  sctx.setLineDash([]);
-  sctx.fillStyle = "#8b949e"; sctx.font = "10.5px monospace";
-  sctx.fillText("t=0", padL, sh - 8);
-  sctx.fillText("t=100", sw - 46, sh - 8);
-  sctx.fillStyle = "#7ee787"; sctx.fillText("信号系数", padL + 8, 14);
-  sctx.fillStyle = "#ffa657"; sctx.fillText("噪声系数", padL + 72, 14);
-}
-
-document.querySelectorAll("[data-sch]").forEach(b => {
-  b.addEventListener("click", () => {
-    sch = b.dataset.sch;
-    document.querySelectorAll("[data-sch]").forEach(x => x.classList.toggle("active", x === b));
-    render();
-  });
 });
-document.getElementById("tSlider").addEventListener("input", render);
-document.getElementById("genBtn").addEventListener("click", () => {
-  if (timer) clearInterval(timer);
-  document.getElementById("tSlider").value = 100; render();
-  timer = setInterval(() => {
-    let v = +document.getElementById("tSlider").value - 2;
-    if (v <= 0) { v = 0; clearInterval(timer); timer = null; }
-    document.getElementById("tSlider").value = v; render();
-  }, 45);
-});
-render();
+document.getElementById("genBtn").onclick = () => { if(timer)clearInterval(timer); document.getElementById("tS").value=100; timer=setInterval(()=>{let v=+document.getElementById("tS").value-1; if(v<=0){v=0;clearInterval(timer);timer=null;} document.getElementById("tS").value=v;},35); };
+document.getElementById("noiBtn").onclick = () => { if(timer)clearInterval(timer); document.getElementById("tS").value=0; timer=setInterval(()=>{let v=+document.getElementById("tS").value+1; if(v>=100){v=100;clearInterval(timer);timer=null;} document.getElementById("tS").value=v;},35); };
 </script>
 </body>
 </html>

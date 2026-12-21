@@ -3,72 +3,43 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>N4 · BPE 子词分词逐轮合并演示器</title>
+<title>N4 · 3D WebGL BPE 子词分词合并动画</title>
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
 <nav class="site-nav"></nav>
-<main class="wrap">
-  <section class="hero">
-    <div class="btn-row" style="margin-bottom:6px">
-      <span class="badge s1">新增拼图 · N4</span>
+<main class="wrap" style="max-width:1360px">
+  <section class="hero" style="padding:14px 18px;margin-bottom:10px">
+    <div class="btn-row" style="margin-bottom:4px">
+      <span class="badge s1">3D WebGL 真 BPE · N4</span>
       <span class="badge">对应概念：c42</span>
     </div>
-    <h1>真实 BPE 子词分词逐轮合并演示器</h1>
-    <p>输入任意文本，在浏览器里真跑 <b>Byte-Pair Encoding（BPE）</b>：每点一次「合并一步」，就统计所有相邻符号对的频率，把最高频 pair 合成一个新 Token！</p>
+    <h1 style="margin:4px 0 2px;font-size:1.3rem">3D 真实 BPE 子词分词：字符块逐轮融合成长 Token 高块</h1>
+    <p style="font-size:.86rem">输入任意中英文句子，每点一次「合并一步」，真统计最高频相邻 pair，把 3D 蓝色字符块<b>融合成更高的绿色多字 Token 方块</b>！</p>
   </section>
 
-  <div class="panel" style="margin-bottom:14px">
+  <div id="stageMount"></div>
+
+  <div class="panel" style="margin-top:12px">
     <input id="txtInput" class="search" value="low low low lowest lower newer wider new new" style="width:100%;margin-bottom:10px">
-    <div class="btn-row">
+    <div class="btn-row" style="margin-bottom:8px">
       <button class="btn primary sm" id="mergeBtn">⏭ 合并最高频 Pair 一步</button>
       <button class="btn sm" id="resetBtn">🔄 重置到字符级</button>
-      <button class="btn sm" id="zhPreset">试试中文重复语料</button>
+      <button class="btn sm" id="zhPreset">中文重复语料</button>
       <span id="stepInfo" style="font-size:.82rem;color:#e3b341"></span>
     </div>
-  </div>
-
-  <div class="lab-grid">
-    <div class="panel">
-      <b style="font-size:.92rem;display:block;margin-bottom:8px">当前 Token 序列（合并后变绿）</b>
-      <div id="tokBox" style="display:flex;flex-wrap:wrap;gap:6px;background:#0b0f14;padding:12px;border-radius:8px;border:1px solid var(--line);min-height:90px"></div>
-    </div>
-    <div class="panel">
-      <b style="font-size:.92rem;display:block;margin-bottom:8px">最高频相邻 Pair 排行 & 已学合并规则</b>
-      <div id="pairBox" style="font-family:ui-monospace,Consolas,monospace;font-size:.8rem;background:#0b0f14;padding:10px;border-radius:8px;border:1px solid var(--line);margin-bottom:10px"></div>
-      <div id="ruleBox" style="font-family:ui-monospace,Consolas,monospace;font-size:.78rem;color:#7ee787"></div>
-    </div>
-  </div>
-
-  <div class="code-panel">
-    <div class="code-head"><span>对应核心代码（Karpathy minbpe BPE Merge）</span><span>Python</span></div>
-    <pre>def merge_step(tokens):
-    pairs = Counter(zip(tokens, tokens[1:]))
-    best_pair, freq = pairs.most_common(1)[0]
-    new_tok = best_pair[0] + best_pair[1]
-    out, i = [], 0
-    while i < len(tokens):
-        if i < len(tokens) - 1 and (tokens[i], tokens[i+1]) == best_pair:
-            out.append(new_tok); i += 2
-        else:
-            out.append(tokens[i]); i += 1
-    return out, best_pair, freq</pre>
+    <div id="ruleBox" style="font-family:monospace;font-size:.8rem;color:#7ee787"></div>
   </div>
 
   <footer>
-    <a href="micrograd.html">← 上一个：N3 Micrograd 计算图</a> · <a href="scaling-distributed.html">下一个：N5 Scaling & 分布式 →</a>
+    <a href="micrograd.html">← 上一个：N3 3D Micrograd</a> · <a href="scaling-distributed.html">下一个：N5 3D Scaling & 分布式 →</a>
   </footer>
 </main>
 
+<script src="../assets/gl3d.js"></script>
 <script src="../assets/shell.js"></script>
 <script>
-let tokens = [], rules = [];
-function reset() {
-  const txt = document.getElementById("txtInput").value;
-  tokens = Array.from(txt).map(ch => ch === " " ? "▁" : ch);
-  rules = [];
-  render();
-}
+let tokens = [], rules = [], bestPair = null;
 function getPairs() {
   const cnt = {};
   for (let i = 0; i < tokens.length - 1; i++) {
@@ -76,49 +47,57 @@ function getPairs() {
     const key = tokens[i] + "\u0000" + tokens[i+1];
     cnt[key] = (cnt[key] || 0) + 1;
   }
-  return Object.entries(cnt).map(([k, v]) => ({ pair: k.split("\u0000"), count: v }))
-    .sort((a,b) => b.count - a.count);
+  return Object.entries(cnt).map(([k, v]) => ({ pair: k.split("\u0000"), count: v })).sort((a,b) => b.count - a.count);
+}
+function reset() {
+  tokens = Array.from(document.getElementById("txtInput").value).map(ch => ch === " " ? "▁" : ch);
+  rules = []; upd();
 }
 function mergeOnce() {
-  const pairs = getPairs();
-  if (!pairs.length || pairs[0].count < 2) {
-    document.getElementById("stepInfo").textContent = "已没有出现 ≥ 2 次的相邻词对，合并完成！";
-    return;
+  const ps = getPairs();
+  if (!ps.length || ps[0].count < 2) { document.getElementById("stepInfo").textContent = "已无 ≥2 次的相邻词对，合并完成！"; return; }
+  const [a, b] = ps[0].pair, merged = a + b, out = [];
+  for (let i = 0; i < tokens.length; ) {
+    if (i < tokens.length - 1 && tokens[i] === a && tokens[i+1] === b) { out.push(merged); i += 2; }
+    else { out.push(tokens[i]); i++; }
   }
-  const [a, b] = pairs[0].pair;
-  const merged = a + b;
-  const out = [];
-  let i = 0;
-  while (i < tokens.length) {
-    if (i < tokens.length - 1 && tokens[i] === a && tokens[i+1] === b) {
-      out.push(merged); i += 2;
-    } else { out.push(tokens[i]); i += 1; }
+  tokens = out; rules.push(`${a} + ${b} → ${merged} (${ps[0].count}次)`); upd();
+}
+function upd() {
+  const ps = getPairs();
+  bestPair = (ps.length && ps[0].count >= 2) ? ps[0].pair : null;
+  document.getElementById("stepInfo").textContent = `Token 数：${tokens.length} ｜ 已合并 ${rules.length} 轮` + (bestPair ? ` ｜ 下一对：("${bestPair[0]}","${bestPair[1]}")` : "");
+  document.getElementById("ruleBox").textContent = rules.length ? "合并规则：" + rules.join("  →  ") : "提示：金色高亮方块是即将合并的最高频相邻 pair！";
+}
+
+createGL3DStage(document.getElementById("stageMount"), {
+  yaw: -0.35, pitch: 0.38, dist: 540, height: "clamp(380px,54vh,520px)",
+  onFrame(g, t) {
+    const baseY = -55;
+    g.grid(260, 140, 42, baseY - 25, [0.22, 0.4, 0.68], 0.2);
+    const cols = 10;
+    tokens.slice(0, 40).forEach((tok, i) => {
+      const r = Math.floor(i / cols), c = i % cols;
+      const x = (c - 4.5) * 44, z = (r - 1.5) * 52;
+      const len = Array.from(tok).length;
+      const isNext = bestPair && (
+        (i < tokens.length - 1 && tokens[i] === bestPair[0] && tokens[i+1] === bestPair[1]) ||
+        (i > 0 && tokens[i-1] === bestPair[0] && tokens[i] === bestPair[1])
+      );
+      const h = 16 + len * 20 + (isNext ? Math.sin(t*6)*4 : 0);
+      const w = 24 + Math.min(18, len * 4);
+      const col = tok === "▁" ? [0.18,0.22,0.28] : isNext ? [0.98,0.82,0.24] : len > 1 ? [0.26,0.92,0.5] : [0.28,0.62,1.0];
+      g.box(x, baseY + h / 2, z, w, h, 28, col[0], col[1], col[2], tok === "▁" ? 0.3 : 0.92);
+      if (tok !== "▁") g.label(tok, x, baseY + h + 14, z, isNext ? "#e3b341" : "#e6edf3");
+    });
+    g.label("蓝=单字符  金=待合并高频对  绿=已合并多字 Token", 0, baseY + 122, -80, "#7ee787");
   }
-  tokens = out;
-  rules.push(`${a} + ${b} → ${merged} (${pairs[0].count}次)`);
-  render();
-}
-function render() {
-  document.getElementById("stepInfo").textContent = `当前 Token 数：${tokens.length} ｜ 已合并 ${rules.length} 轮`;
-  document.getElementById("tokBox").innerHTML = tokens.map(t => {
-    const multi = Array.from(t).length > 1;
-    return `<span style="padding:3px 7px;border-radius:5px;font-family:monospace;font-size:.86rem;
-      background:${multi?'rgba(126,231,135,0.2)':'#161b22'};
-      border:1px solid ${multi?'#7ee787':'#30363d'};color:${t==='▁'?'#484f58':'#e6edf3'}">${t}</span>`;
-  }).join("");
-  const pairs = getPairs().slice(0, 6);
-  document.getElementById("pairBox").innerHTML = pairs.length
-    ? pairs.map((p,i) => `<div>${i===0?'<b style="color:#e3b341">★ 下一轮: </b>':''}("${p.pair[0]}", "${p.pair[1]}") → ${p.count} 次</div>`).join("")
-    : "无高频词对";
-  document.getElementById("ruleBox").innerHTML = rules.length ? "合并历史：<br>" + rules.map((r,i) => `${i+1}. ${r}`).join("<br>") : "";
-}
+});
+
 document.getElementById("mergeBtn").onclick = mergeOnce;
 document.getElementById("resetBtn").onclick = reset;
 document.getElementById("txtInput").addEventListener("input", reset);
-document.getElementById("zhPreset").onclick = () => {
-  document.getElementById("txtInput").value = "注意力机制 注意力机制 自注意力 大模型 大模型 深度学习";
-  reset();
-};
+document.getElementById("zhPreset").onclick = () => { document.getElementById("txtInput").value = "注意力机制 注意力机制 自注意力 大模型 大模型 深度学习"; reset(); };
 reset();
 </script>
 </body>

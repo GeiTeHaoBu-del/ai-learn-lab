@@ -3,203 +3,80 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>A6 · 真 CART 决策树切分与基尼系数引擎</title>
+<title>A6 · 真 3D CART 决策树阶梯平台</title>
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
 <nav class="site-nav"></nav>
-<main class="wrap">
-  <section class="hero">
-    <div class="btn-row" style="margin-bottom:6px">
-      <span class="badge s1">真算法重做 · A6</span>
-      <span class="badge">对应概念：c10 / c17 / c18</span>
-    </div>
-    <h1>真 CART 决策树（遍历切点 · Gini 增益 · 递归建树）</h1>
-    <p>完全在浏览器里真跑 <b>CART 递归建树算法</b>：遍历每个特征和候选切点算基尼不纯度 <code>Gini = 1 − Σp²</code>，点击画布可<b>亲手添加噪声点</b>看树怎么为你划出一个过拟合格子！</p>
+<main class="wrap" style="max-width:1320px">
+  <section class="hero" style="padding:14px 18px;margin-bottom:10px">
+    <span class="badge s1">3D WebGL 真算法 · A6</span>
+    <h1 style="margin:4px 0 2px;font-size:1.3rem">真 3D CART 决策树：基尼切分阶梯地形（真实递归建树）</h1>
+    <p style="font-size:.86rem">拉高 <code>max_depth</code>，亲眼看 <b>真实 Gini 切分</b> 在平面上筑起越来越细的 3D 孤岛阶梯去死背噪声黄点！</p>
   </section>
-
-  <div class="panel" style="margin-bottom:14px">
-    <div class="btn-row" style="justify-content:space-between;margin-bottom:10px">
-      <div class="btn-row">
-        <button class="btn sm active" id="add0Btn">点击画布加：红点 (0)</button>
-        <button class="btn sm" id="add1Btn">点击画布加：绿点 (1)</button>
-        <button class="btn sm" id="resetBtn">🔄 重置数据</button>
-      </div>
-      <div style="display:flex;gap:14px;flex-wrap:wrap">
-        <div class="ctrl-group" style="margin:0;min-width:140px">
-          <div class="ctrl-label"><span>最大树深 max_depth</span><b id="dVal">3</b></div>
-          <input type="range" id="dSlider" min="1" max="7" value="3">
-        </div>
-        <div class="ctrl-group" style="margin:0;min-width:150px">
-          <div class="ctrl-label"><span>最小分裂样本数</span><b id="mVal">2</b></div>
-          <input type="range" id="mSlider" min="2" max="10" value="2">
-        </div>
-      </div>
-    </div>
-    <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
-      <div class="kpi"><div class="k-lbl">叶子节点数</div><div class="k-val" id="leafNum">0</div></div>
-      <div class="kpi"><div class="k-lbl">训练集准确率 (真实计算)</div><div class="k-val" style="color:#58a6ff" id="trAcc">0%</div></div>
-      <div class="kpi ce"><div class="k-lbl">验证集准确率 (12 独立样本)</div><div class="k-val" id="vaAcc">0%</div></div>
-      <div class="kpi"><div class="k-lbl">根节点最佳 Gini 增益</div><div class="k-val" style="color:#e3b341" id="rootGain">0.000</div></div>
+  <div id="stageMount"></div>
+  <div class="panel" style="margin-top:12px">
+    <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+      <div class="ctrl-group" style="flex:1;min-width:200px;margin:0"><div class="ctrl-label"><span>最大树深 max_depth</span><b id="dV">3</b></div><input type="range" id="dS" min="1" max="7" value="3"></div>
+      <div id="dtTxt" style="font-family:monospace;font-size:.86rem;color:#7ee787"></div>
     </div>
   </div>
-
-  <div class="lab-grid">
-    <div class="panel">
-      <b style="font-size:.92rem;display:block;margin-bottom:6px">实时决策边界（点击画布添加训练点，空心圈为验证集）</b>
-      <canvas id="dtCanvas" style="cursor:crosshair"></canvas>
-    </div>
-    <div class="panel">
-      <b style="font-size:.92rem;display:block;margin-bottom:6px">真实递归生成的决策树规则</b>
-      <div id="treeBox" style="font-family:ui-monospace,Consolas,monospace;font-size:.78rem;line-height:1.55;max-height:330px;overflow:auto;background:#0b0f14;padding:10px;border-radius:8px;border:1px solid var(--line)"></div>
-    </div>
-  </div>
-
-  <div class="code-panel">
-    <div class="code-head"><span>对应核心代码（Python / CART Gini 分裂）</span><span>numpy / sklearn</span></div>
-    <pre>def gini(labels):
-    counts = np.bincount(labels)
-    p = counts / len(labels)
-    return 1.0 - np.sum(p ** 2)
-
-def best_split(X, y):
-    best_gain, best_feat, best_thr = 0, None, None
-    parent_g = gini(y)
-    for feat in range(X.shape[1]):
-        vals = np.unique(X[:, feat])
-        for thr in (vals[:-1] + vals[1:]) / 2:   # 相邻值中点全试一遍
-            left = y[X[:, feat] <= thr]; right = y[X[:, feat] > thr]
-            gain = parent_g - (len(left)*gini(left) + len(right)*gini(right)) / len(y)
-            if gain > best_gain:
-                best_gain, best_feat, best_thr = gain, feat, thr
-    return best_feat, best_thr, best_gain</pre>
-  </div>
-
-  <footer>
-    <a href="kmeans.html">← 上一个：A5 K-Means</a> · <a href="ensemble.html">下一个：A7 集成学习 →</a>
-  </footer>
+  <footer><a href="kmeans.html">← A5 3D K-Means</a> · <a href="residual-grad.html">下一个：S4 3D 50层梯度塔 →</a></footer>
 </main>
-
+<script src="../assets/gl3d.js"></script>
 <script src="../assets/shell.js"></script>
 <script>
-const BASE_TRAIN = [
+const TRAIN = [
   [0.12,0.22,0],[0.20,0.45,0],[0.28,0.72,0],[0.34,0.32,0],[0.42,0.82,0],[0.46,0.18,0],
   [0.18,0.80,0],[0.38,0.55,0],[0.62,0.12,0],[0.78,0.16,0],[0.88,0.20,0],[0.54,0.10,0],
   [0.60,0.78,1],[0.72,0.52,1],[0.84,0.68,1],[0.90,0.85,1],[0.66,0.40,1],[0.76,0.88,1],
-  [0.58,0.62,1],[0.82,0.42,1],[0.30,0.62,1],[0.74,0.58,0] // last 2 are noise outliers
+  [0.58,0.62,1],[0.82,0.42,1],[0.30,0.62,1],[0.74,0.58,0]
 ];
-const VAL_PTS = [
-  [0.15,0.60,0],[0.32,0.20,0],[0.40,0.70,0],[0.22,0.30,0],[0.68,0.14,0],[0.82,0.18,0],
-  [0.64,0.70,1],[0.78,0.62,1],[0.86,0.75,1],[0.70,0.45,1],[0.60,0.82,1],[0.88,0.50,1]
-];
-let trainPts = BASE_TRAIN.map(p => [...p]);
-let addLabel = 0;
-
-function gini(pts) {
-  if (!pts.length) return 0;
-  const c1 = pts.filter(p => p[2] === 1).length;
-  const p1 = c1 / pts.length, p0 = 1 - p1;
-  return 1 - (p0 * p0 + p1 * p1);
-}
-
-function buildTree(pts, depth, maxDepth, minSplit) {
-  const c1 = pts.filter(p => p[2] === 1).length;
-  const c0 = pts.length - c1;
-  const pred = c1 >= c0 ? 1 : 0;
-  const gParent = gini(pts);
-  if (depth >= maxDepth || pts.length < minSplit || c1 === 0 || c0 === 0) {
-    return { leaf: true, pred, n: pts.length, c0, c1, gini: gParent };
-  }
-  let bestGain = 1e-9, bestF = -1, bestT = 0, bestL = null, bestR = null;
-  for (let f = 0; f < 2; f++) {
-    const vals = [...new Set(pts.map(p => p[f]))].sort((a,b) => a - b);
-    for (let i = 0; i < vals.length - 1; i++) {
-      const thr = (vals[i] + vals[i+1]) / 2;
-      const L = [], R = [];
-      pts.forEach(p => (p[f] <= thr ? L : R).push(p));
-      if (!L.length || !R.length) continue;
-      const g = (L.length * gini(L) + R.length * gini(R)) / pts.length;
-      const gain = gParent - g;
-      if (gain > bestGain) { bestGain = gain; bestF = f; bestT = thr; bestL = L; bestR = R; }
+const VAL = [[0.15,0.60,0],[0.32,0.20,0],[0.40,0.70,0],[0.22,0.30,0],[0.68,0.14,0],[0.82,0.18,0],[0.64,0.70,1],[0.78,0.62,1],[0.86,0.75,1],[0.70,0.45,1],[0.60,0.82,1],[0.88,0.50,1]];
+function gini(ps){ if(!ps.length)return 0; const p1=ps.filter(p=>p[2]===1).length/ps.length; return 1-(p1*p1+(1-p1)*(1-p1)); }
+function build(ps,d,md){
+  const c1=ps.filter(p=>p[2]===1).length, c0=ps.length-c1, pred=c1>=c0?1:0, gp=gini(ps);
+  if(d>=md||ps.length<2||!c1||!c0) return {leaf:true,pred};
+  let bg=1e-9, bf=-1, bt=0, bL=null, bR=null;
+  for(let f=0;f<2;f++){
+    const vs=[...new Set(ps.map(p=>p[f]))].sort((a,b)=>a-b);
+    for(let i=0;i<vs.length-1;i++){
+      const thr=(vs[i]+vs[i+1])/2, L=[], R=[];
+      ps.forEach(p=>(p[f]<=thr?L:R).push(p));
+      const gain=gp-(L.length*gini(L)+R.length*gini(R))/ps.length;
+      if(gain>bg){bg=gain;bf=f;bt=thr;bL=L;bR=R;}
     }
   }
-  if (bestF === -1) return { leaf: true, pred, n: pts.length, c0, c1, gini: gParent };
-  return {
-    leaf: false, feat: bestF, thr: bestT, gain: bestGain, n: pts.length, gini: gParent,
-    left: buildTree(bestL, depth + 1, maxDepth, minSplit),
-    right: buildTree(bestR, depth + 1, maxDepth, minSplit),
-  };
+  return bf===-1?{leaf:true,pred}:{leaf:false,feat:bf,thr:bt,left:build(bL,d+1,md),right:build(bR,d+1,md)};
 }
-
-function predict(node, x, y) {
-  while (!node.leaf) node = (node.feat === 0 ? x : y) <= node.thr ? node.left : node.right;
-  return node.pred;
+function pred(n,x,z){ while(!n.leaf) n=(n.feat===0?x:z)<=n.thr?n.left:n.right; return n.pred; }
+let tree = build(TRAIN, 0, 3);
+function upd(){
+  const md=+document.getElementById("dS").value; document.getElementById("dV").textContent=md;
+  tree = build(TRAIN, 0, md);
+  const tr=TRAIN.filter(p=>pred(tree,p[0],p[1])===p[2]).length/TRAIN.length*100;
+  const va=VAL.filter(p=>pred(tree,p[0],p[1])===p[2]).length/VAL.length*100;
+  document.getElementById("dtTxt").textContent = `真实训练集=${tr.toFixed(1)}% ｜ 验证集=${va.toFixed(1)}%（树越深越背噪声!）`;
 }
-function countLeaves(node) { return node.leaf ? 1 : countLeaves(node.left) + countLeaves(node.right); }
-function formatTree(node, indent = 0) {
-  const pad = "  ".repeat(indent);
-  if (node.leaf) {
-    const col = node.pred === 1 ? "#7ee787" : "#f85149";
-    return `${pad}<span style="color:${col}">↳ 叶子: 判 ${node.pred}</span> (n=${node.n}, 0:${node.c0}/1:${node.c1}, gini=${node.gini.toFixed(2)})\n`;
-  }
-  const fn = node.feat === 0 ? "x" : "y";
-  return `${pad}<b style="color:#79c0ff">if ${fn} ≤ ${node.thr.toFixed(2)}</b> <span style="color:#e3b341">[gain=${node.gain.toFixed(3)}]</span>\n`
-    + formatTree(node.left, indent + 1)
-    + `${pad}<span style="color:#8b949e">else (${fn} > ${node.thr.toFixed(2)}):</span>\n`
-    + formatTree(node.right, indent + 1);
-}
-
-function render() {
-  const maxD = +document.getElementById("dSlider").value;
-  const minS = +document.getElementById("mSlider").value;
-  document.getElementById("dVal").textContent = maxD;
-  document.getElementById("mVal").textContent = minS;
-
-  const tree = buildTree(trainPts, 0, maxD, minS);
-  const trOk = trainPts.filter(p => predict(tree, p[0], p[1]) === p[2]).length;
-  const vaOk = VAL_PTS.filter(p => predict(tree, p[0], p[1]) === p[2]).length;
-
-  document.getElementById("leafNum").textContent = countLeaves(tree);
-  document.getElementById("trAcc").textContent = ((trOk / trainPts.length) * 100).toFixed(1) + "%";
-  document.getElementById("vaAcc").textContent = ((vaOk / VAL_PTS.length) * 100).toFixed(1) + "%";
-  document.getElementById("rootGain").textContent = (tree.gain || 0).toFixed(3);
-  document.getElementById("treeBox").innerHTML = formatTree(tree);
-
-  const canvas = document.getElementById("dtCanvas");
-  const { ctx, w, h } = window.setupDprCanvas(canvas, 500, 320);
-  const step = 5;
-  for (let py = 0; py < h; py += step) {
-    for (let px = 0; px < w; px += step) {
-      const p = predict(tree, px / w, 1 - py / h);
-      ctx.fillStyle = p === 1 ? "rgba(46,160,67,0.28)" : "rgba(248,81,73,0.22)";
-      ctx.fillRect(px, py, step, step);
+createGL3DStage(document.getElementById("stageMount"), {
+  yaw: -0.52, pitch: 0.44, dist: 500, height: "clamp(380px,54vh,520px)",
+  onFrame(g) {
+    const N=22, sz=260;
+    for(let i=0;i<N;i++) for(let j=0;j<N;j++){
+      const x=(i+0.5)/N, z=(j+0.5)/N, p=pred(tree,x,z);
+      const h=p?72:22;
+      g.box((x-0.5)*sz, -65+h/2, (z-0.5)*sz, sz/N-0.5, h, sz/N-0.5, p?0.22:0.92, p?0.78:0.28, p?0.42:0.28, 0.72);
     }
+    TRAIN.forEach(([x,z,l],i)=>{
+      const px=(x-0.5)*sz, pz=(z-0.5)*sz, py=-65+(l?72:22)+10;
+      g.box(px, py, pz, 11, 11, 11, i>=20?1:l?0.4:1, i>=20?0.88:l?1:0.35, i>=20?0.2:0.35, 1);
+      if(i>=20) g.label("噪声", px, py+16, pz, "#e3b341");
+    });
+    g.label("绿高台=判 1  ｜  红矮台=判 0", 0, 95, 0, "#e3b341", "黄块=故意混入的噪声样本");
   }
-  trainPts.forEach(([x,y,l]) => {
-    ctx.beginPath(); ctx.arc(x * w, (1 - y) * h, 6, 0, Math.PI * 2);
-    ctx.fillStyle = l === 1 ? "#2ea043" : "#f85149"; ctx.fill();
-    ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.4; ctx.stroke();
-  });
-  VAL_PTS.forEach(([x,y,l]) => {
-    ctx.beginPath(); ctx.arc(x * w, (1 - y) * h, 6, 0, Math.PI * 2);
-    ctx.fillStyle = "#0d1117"; ctx.fill();
-    ctx.strokeStyle = l === 1 ? "#7ee787" : "#ffa657"; ctx.lineWidth = 2.4; ctx.stroke();
-  });
-}
-
-document.getElementById("dtCanvas").addEventListener("click", (e) => {
-  const rect = e.target.getBoundingClientRect();
-  const x = (e.clientX - rect.left) / rect.width;
-  const y = 1 - (e.clientY - rect.top) / rect.height;
-  trainPts.push([Math.max(0.02, Math.min(0.98, x)), Math.max(0.02, Math.min(0.98, y)), addLabel]);
-  render();
 });
-document.getElementById("add0Btn").addEventListener("click", () => { addLabel = 0; document.getElementById("add0Btn").classList.add("active"); document.getElementById("add1Btn").classList.remove("active"); });
-document.getElementById("add1Btn").addEventListener("click", () => { addLabel = 1; document.getElementById("add1Btn").classList.add("active"); document.getElementById("add0Btn").classList.remove("active"); });
-document.getElementById("resetBtn").addEventListener("click", () => { trainPts = BASE_TRAIN.map(p => [...p]); render(); });
-document.getElementById("dSlider").addEventListener("input", render);
-document.getElementById("mSlider").addEventListener("input", render);
-render();
+document.getElementById("dS").addEventListener("input", upd);
+upd();
 </script>
 </body>
 </html>

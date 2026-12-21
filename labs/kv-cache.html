@@ -3,106 +3,102 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>A8 · KV Cache 与 PagedAttention 分页显存</title>
+<title>A8 · 3D WebGL KV Cache 与 PagedAttention</title>
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
-<nav class="site-nav">
-  <div class="nav-inner">
-    <a class="brand" href="../index.html"><span class="brand-dot"></span>AI 学习工作台</a>
-    <div class="nav-links">
-      <a href="../index.html">首页</a>
-      <a href="../depth-axis.html">概念深度轴</a>
-      <a href="../timeline.html">技术时间轴</a>
-      <a class="active" href="kv-cache.html">A8 KV Cache</a>
-    </div>
-  </div>
-</nav>
-
-<main class="wrap">
-  <section class="hero">
-    <div class="btn-row" style="margin-bottom:6px">
-      <span class="badge info">A8 · 大模型推理工程</span>
+<nav class="site-nav"></nav>
+<main class="wrap" style="max-width:1360px">
+  <section class="hero" style="padding:14px 18px;margin-bottom:10px">
+    <div class="btn-row" style="margin-bottom:4px">
+      <span class="badge info">3D WebGL 显存机架 · A8</span>
       <span class="badge">对应概念：c63 / c64</span>
     </div>
-    <h1>KV Cache（Prefill vs Decode）与 PagedAttention</h1>
-    <p>切换传统连续分配 vs <b>vLLM PagedAttention 分页非连续分配</b>，一眼看懂显存碎片怎么被消灭！</p>
+    <h1 style="margin:4px 0 2px;font-size:1.3rem">3D KV Cache & PagedAttention 分页物理显存机架</h1>
+    <p style="font-size:.86rem">一键切换 <b>传统连续预留（大量红色空洞碎片）</b> vs <b>vLLM PagedAttention（按 Block 散插 + 多请求共享金色前缀块）</b>！</p>
   </section>
 
-  <div class="panel" style="margin-bottom:14px">
-    <div class="btn-row" style="margin-bottom:10px">
+  <div id="stageMount"></div>
+
+  <div class="panel" style="margin-top:12px">
+    <div class="btn-row" style="margin-bottom:8px">
       <button class="btn sm active" id="btnCont">传统连续分配（碎片浪费大）</button>
       <button class="btn sm" id="btnPaged">PagedAttention 分页分配（vLLM）</button>
     </div>
-    <svg id="kvSvg" class="diagram" viewBox="0 0 760 220"></svg>
-    <div id="kvText" style="margin-top:10px;padding:10px;border-radius:8px;background:var(--card2);border:1px solid var(--line);font-size:.85rem"></div>
-  </div>
-
-  <div class="explain-grid">
-    <div class="panel">
-      <h3 style="margin:0 0 6px;font-size:.98rem">Prefill vs Decode 两阶段</h3>
-      <p style="margin:0;font-size:.85rem;color:var(--muted)">
-        • <b>Prefill（预填充）</b>：一次并行算完所有 Prompt Token 并存下 KV，属<b>算力密集型</b>。<br>
-        • <b>Decode（逐字解码）</b>：每次只算 1 个新词 Q，读取缓存的 KV，属<b>显存带宽密集型</b>。
-      </p>
-    </div>
-    <div class="panel">
-      <h3 style="margin:0 0 6px;font-size:.98rem">为什么叫“分页”？</h3>
-      <p style="margin:0;font-size:.85rem;color:var(--muted)">
-        借鉴操作系统虚拟内存：逻辑连续、物理分散。不再提前预留最大长度的连续大块，还能让多个请求<b>共享相同的 System Prompt 前缀块</b>（Prefix Caching）。
-      </p>
-    </div>
+    <div id="kvText" style="padding:9px 11px;border-radius:8px;background:#0b0f14;border:1px solid var(--line);font-size:.85rem"></div>
   </div>
 
   <footer>
-    <a href="ensemble.html">← 上一个：A7 集成学习</a> · <a href="moe-router.html">下一个：A9 MoE 稀疏专家路由 →</a>
+    <a href="ensemble.html">← 上一个：A7 3D 集成学习</a> · <a href="moe-router.html">下一个：A9 3D MoE 路由 →</a>
   </footer>
 </main>
 
+<script src="../assets/gl3d.js"></script>
+<script src="../assets/shell.js"></script>
 <script>
 let paged = false;
-function render() {
+function upd() {
   document.getElementById("btnCont").classList.toggle("active", !paged);
   document.getElementById("btnPaged").classList.toggle("active", paged);
-  const svg = document.getElementById("kvSvg");
-  if (!paged) {
-    svg.innerHTML = `
-      <text x="380" y="28" text-anchor="middle" fill="#ffa657" font-size="12.5" font-weight="700">物理显存（必须提前预留连续大块）</text>
-      <rect x="40" y="54" width="140" height="44" rx="5" fill="rgba(88,166,255,0.45)" stroke="#58a6ff"/>
-      <text x="110" y="80" text-anchor="middle" fill="#fff" font-size="11">请求 A 已用</text>
-      <rect x="180" y="54" width="160" height="44" rx="5" fill="rgba(248,81,73,0.16)" stroke="#f85149" stroke-dasharray="4,3"/>
-      <text x="260" y="80" text-anchor="middle" fill="#f85149" font-size="11">浪费的预留碎片</text>
-      <rect x="360" y="54" width="100" height="44" rx="5" fill="rgba(126,231,135,0.42)" stroke="#7ee787"/>
-      <text x="410" y="80" text-anchor="middle" fill="#fff" font-size="11">请求 B 已用</text>
-      <rect x="460" y="54" width="220" height="44" rx="5" fill="rgba(248,81,73,0.16)" stroke="#f85149" stroke-dasharray="4,3"/>
-      <text x="570" y="80" text-anchor="middle" fill="#f85149" font-size="11">浪费的预留碎片（放不下请求 C!）</text>
-      <text x="380" y="150" text-anchor="middle" fill="#f85149" font-size="12">有效显存利用率往往只有 20% ~ 40%</text>
-    `;
-    document.getElementById("kvText").innerHTML = "因为事先不知道模型会生成多少字，只能按最大长度预占一整块连续显存，导致大量空位浪费。";
-  } else {
-    let blocks = "";
-    const layout = [
-      ["共享前缀","#e3b341"], ["A-1","#58a6ff"], ["B-1","#7ee787"], ["A-2","#58a6ff"],
-      ["C-1","#d2a8ff"], ["B-2","#7ee787"], ["A-3","#58a6ff"], ["C-2","#d2a8ff"],
-      ["空","#30363d"], ["空","#30363d"]
-    ];
-    layout.forEach(([lbl, col], i) => {
-      const x = 40 + i * 68;
-      blocks += `<rect x="${x}" y="60" width="62" height="50" rx="6" fill="${lbl==='空'?'#161b22':col}" fill-opacity="${lbl==='空'?1:0.3}" stroke="${col}" stroke-width="1.8"/>`;
-      blocks += `<text x="${x+31}" y="89" text-anchor="middle" fill="${lbl==='空'?'#6e7681':'#e6edf3'}" font-size="10.5" font-weight="700">${lbl}</text>`;
-    });
-    svg.innerHTML = `
-      <text x="380" y="30" text-anchor="middle" fill="#7ee787" font-size="12.5" font-weight="700">物理显存（按固定 Block 分页，逻辑连续、物理随便插！）</text>
-      ${blocks}
-      <text x="380" y="156" text-anchor="middle" fill="#7ee787" font-size="12">✓ 几乎 0 外部碎片，有效利用率 > 96%，且请求 A/B/C 共享同一份系统提示词块！</text>
-    `;
-    document.getElementById("kvText").innerHTML = "每个请求通过页表记录自己的物理块编号，用多少分多少，并发吞吐轻松提升数倍。";
-  }
+  document.getElementById("kvText").innerHTML = paged
+    ? "✓ <b>PagedAttention 分页模式</b>：有效显存利用率 > 96%，逻辑连续、物理随便插！且金色 <b>Prefix Block（系统提示词）</b> 被请求 A/B/C 共同指向，零重复存储。"
+    : "⚠️ <b>传统连续预留模式</b>：事先不知生成长度，只能按最大长度整段预留，红色半透区域全是浪费的碎片，有效利用率仅 20%~40%，直接放不下请求 C！";
 }
-document.getElementById("btnCont").addEventListener("click", () => { paged = false; render(); });
-document.getElementById("btnPaged").addEventListener("click", () => { paged = true; render(); });
-render();
+
+createGL3DStage(document.getElementById("stageMount"), {
+  yaw: -0.44, pitch: 0.34, dist: 540, height: "clamp(380px,54vh,520px)",
+  onFrame(g, t) {
+    const baseY = -80;
+    g.grid(250, 140, 42, baseY, [0.22, 0.4, 0.68], 0.2);
+
+    if (!paged) {
+      // Request A contiguous slab
+      g.box(-145, baseY + 34, 0, 74, 68, 56, 0.24, 0.62, 1.0, 0.92);
+      g.label("请求 A 已用", -145, baseY + 78, 0, "#58a6ff");
+      // Wasted A reservation
+      g.box(-62, baseY + 24, 0, 84, 48, 54, 0.98, 0.26, 0.26, 0.28);
+      g.label("碎片浪费", -62, baseY + 58, 0, "#f85149", "预留未用");
+      // Request B contiguous slab
+      g.box(24, baseY + 34, 0, 56, 68, 56, 0.26, 0.9, 0.48, 0.92);
+      g.label("请求 B 已用", 24, baseY + 78, 0, "#7ee787");
+      // Wasted B reservation
+      g.box(122, baseY + 24, 0, 128, 48, 54, 0.98, 0.26, 0.26, 0.28);
+      g.label("碎片浪费", 122, baseY + 58, 0, "#f85149", "放不下请求 C!");
+      // Blocked Request C floating outside
+      g.box(130, baseY + 115 + Math.sin(t*4)*5, 0, 62, 34, 42, 0.78, 0.48, 1.0, 0.8);
+      g.label("请求 C 排队被拒", 130, baseY + 148, 0, "#d2a8ff");
+    } else {
+      const slots = [
+        ["共享前缀", [0.98, 0.82, 0.24], 96],
+        ["A-1", [0.24, 0.62, 1.0], 72],
+        ["B-1", [0.26, 0.9, 0.48], 72],
+        ["A-2", [0.24, 0.62, 1.0], 72],
+        ["C-1", [0.78, 0.48, 1.0], 72],
+        ["B-2", [0.26, 0.9, 0.48], 72],
+        ["A-3", [0.24, 0.62, 1.0], 72],
+        ["C-2", [0.78, 0.48, 1.0], 72],
+        ["空", [0.2, 0.24, 0.3], 22],
+        ["空", [0.2, 0.24, 0.3], 22],
+      ];
+      slots.forEach(([lbl, col, h], i) => {
+        const row = Math.floor(i / 5), c = i % 5;
+        const x = (c - 2) * 74, z = (row - 0.5) * 86;
+        g.box(x, baseY + h / 2, z, 60, h, 60, col[0], col[1], col[2], lbl === "空" ? 0.35 : 0.92);
+        g.label(lbl, x, baseY + h + 14, z, lbl === "空" ? "#6e7681" : "#e6edf3");
+        // Prefix sharing rays from slot 0 to A/B/C first blocks
+        if (i === 1 || i === 2 || i === 4) {
+          g.line(-148, baseY + 96, -43, x, baseY + h, z, 0.98, 0.82, 0.28, 0.78);
+        }
+      });
+      // Floating page table bar
+      g.label("页表映射：逻辑连续 · 物理散插 · Prefix 共享", 0, baseY + 138, 0, "#7ee787");
+    }
+  }
+});
+
+document.getElementById("btnCont").onclick = () => { paged = false; upd(); };
+document.getElementById("btnPaged").onclick = () => { paged = true; upd(); };
+upd();
 </script>
-<script src="../assets/shell.js"></script>
 </body>
 </html>

@@ -3,115 +3,68 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>N1 · 完整 Transformer Block 全链路 Shape 追踪器</title>
+<title>N1 · 3D 完整 Transformer Block 大楼</title>
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
 <nav class="site-nav"></nav>
-<main class="wrap">
-  <section class="hero">
-    <div class="btn-row" style="margin-bottom:6px">
-      <span class="badge s1">新增拼图 · N1</span>
-      <span class="badge">对应概念：c52 / c53</span>
-    </div>
-    <h1>完整 Transformer Block 全链路追踪器（把所有积木拼起来）</h1>
-    <p>把之前分散学过的 <b>Embedding、RoPE、RMSNorm、QKV 多头注意力、残差 Add、SwiGLU FFN、LM Head</b> 串成一座真实大模型。点击任意积木查看 <code>[B, T, D]</code> 形状变换、参数占比与源码！</p>
+<main class="wrap" style="max-width:1320px">
+  <section class="hero" style="padding:14px 18px;margin-bottom:10px">
+    <span class="badge s1">3D WebGL · N1</span>
+    <h1 style="margin:4px 0 2px;font-size:1.3rem">3D 完整 Transformer Block 大楼（体块高度 = 真实参数占比）</h1>
+    <p style="font-size:.86rem">从底部 Token Embedding 一路向上穿过 RMSNorm、QKV 注意力、残差连管、<b>占据 ~2/3 参数高度的 SwiGLU FFN</b> 到顶层 LM Head！点击按钮镜头平滑飞过去。</p>
   </section>
-
-  <div class="panel" style="margin-bottom:14px">
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px">
-      <div class="ctrl-group" style="margin:0"><div class="ctrl-label"><span>B (Batch)</span><b id="bV">2</b></div><input type="range" id="bS" min="1" max="8" value="2"></div>
-      <div class="ctrl-group" style="margin:0"><div class="ctrl-label"><span>T (Seq_len)</span><b id="tV">128</b></div><input type="range" id="tS" min="16" max="512" step="16" value="128"></div>
-      <div class="ctrl-group" style="margin:0"><div class="ctrl-label"><span>D (d_model)</span><b id="dV">4096</b></div><input type="range" id="dS" min="512" max="8192" step="512" value="4096"></div>
-      <div class="ctrl-group" style="margin:0"><div class="ctrl-label"><span>层数 L</span><b id="lV">32</b></div><input type="range" id="lS" min="12" max="80" step="4" value="32"></div>
-    </div>
-    <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-top:10px">
-      <div class="kpi"><div class="k-lbl">单层 Attention 参数</div><div class="k-val" style="color:#58a6ff" id="pAttn">0M</div></div>
-      <div class="kpi mse"><div class="k-lbl">单层 FFN 参数 (占 ~2/3!)</div><div class="k-val" id="pFfn">0M</div></div>
-      <div class="kpi ce"><div class="k-lbl">L 层总参数估算 (不含 Emb)</div><div class="k-val" id="pTot">0B</div></div>
-    </div>
+  <div id="stageMount"></div>
+  <div class="panel" style="margin-top:12px">
+    <div class="btn-row" id="layerBtns" style="margin-bottom:8px"></div>
+    <div id="lDesc" style="font-size:.86rem;color:#c9d1d9;background:#0b0f14;padding:10px 12px;border-radius:8px;border:1px solid var(--line)"></div>
   </div>
-
-  <div class="lab-grid">
-    <div class="panel">
-      <b style="font-size:.92rem;display:block;margin-bottom:8px">Pre-Norm Decoder Block 数据流（点击积木查看详情）</b>
-      <div id="blockFlow" style="display:flex;flex-direction:column;gap:6px"></div>
-    </div>
-    <div class="panel">
-      <b style="font-size:.92rem;display:block;margin-bottom:8px">当前选中积木详解</b>
-      <div id="blockDetail" style="font-size:.86rem;line-height:1.65;background:#0b0f14;padding:12px;border-radius:8px;border:1px solid var(--line)"></div>
-      <div class="code-panel">
-        <div class="code-head"><span>PyTorch Forward</span><span>Pre-Norm Llama 风格</span></div>
-        <pre>def forward(self, x, mask):
-    # 1. Attention 子层（残差包 Pre-Norm）
-    x = x + self.attn(self.norm1(x), mask)
-    # 2. SwiGLU FFN 子层
-    x = x + self.ffn(self.norm2(x))
-    return x</pre>
-      </div>
-    </div>
-  </div>
-
-  <footer>
-    <a href="rsi.html">← 上一个：S12 真 RSI</a> · <a href="kv-gqa-mla.html">下一个：N2 GQA/MLA 显存计算器 →</a>
-  </footer>
+  <footer><a href="matrix-shape.html">← S3 3D 矩阵 Shape</a> · <a href="rope.html">下一个：S7 3D RoPE 螺旋 →</a></footer>
 </main>
-
+<script src="../assets/gl3d.js"></script>
 <script src="../assets/shell.js"></script>
 <script>
-let sel = 2;
-function getSteps(B, T, D) {
-  const F = Math.round(D * 2.667 / 256) * 256; // SwiGLU hidden ~ 8/3 D
-  return [
-    { name: "1. Token Embedding 查表", shape: `[${B}, ${T}] → [${B}, ${T}, ${D}]`, col: "#8b949e", d: "把每个整数 Token ID 查表变成 D 维向量。常见词表大小 V=128k~152k。" },
-    { name: "2. RMSNorm (norm1)", shape: `[${B}, ${T}, ${D}] → [${B}, ${T}, ${D}]`, col: "#7ee787", d: "Pre-Norm 架构：<b>先进 Norm 再进 Attention</b>，深层训练梯度比 Post-Norm 稳得多。" },
-    { name: "3. Multi-Head Self-Attention + RoPE", shape: `[${B}, ${T}, ${D}] → split H heads → [${B}, ${T}, ${D}]`, col: "#58a6ff", d: "词与词之间搬运信息的核心！内部算 Q/K/V、加 RoPE 旋转位置、算 Causal Mask 缩放点积，再拼接经 W_o 投影。" },
-    { name: "4. 残差相加 (Add)", shape: `x + attn_out → [${B}, ${T}, ${D}]`, col: "#e3b341", d: "梯度高速公路！保证反向传播直接穿透 32~80 层不消失。" },
-    { name: "5. RMSNorm (norm2)", shape: `[${B}, ${T}, ${D}] → [${B}, ${T}, ${D}]`, col: "#7ee787", d: "归一化后再送入 FFN 升维加工。" },
-    { name: "6. SwiGLU FFN (W_gate, W_up, W_down)", shape: `[${B}, ${T}, ${D}] → [${B}, ${T}, ${F}] → [${B}, ${T}, ${D}]`, col: "#ffa657", d: `占用整层 <b>~67% 参数</b>！先把特征展开到 ${F} 维高维空间门控筛选，再压回 ${D} 维——常被看作模型“事实记忆库”。` },
-    { name: "7. 残差相加 (Add)", shape: `x + ffn_out → [${B}, ${T}, ${D}]`, col: "#e3b341", d: "一层 Block 结束，形状保持完全不变 <code>[B, T, D]</code>，可直接循环堆叠 L 层！" },
-    { name: "8. Final Norm + LM Head", shape: `[${B}, ${T}, ${D}] → logits [${B}, ${T}, V]`, col: "#d2a8ff", d: "最后一层线性投影到词表大小 V（如 152,064），再过 Softmax / 采样输出下一个 Token。" },
-  ];
+const BLOCKS = [
+  { name: "Token Embedding", y: -120, h: 24, w: 150, col: "#8b949e", d: "查表层：[B,T] 整数 ID → [B,T,D] 词向量。" },
+  { name: "RMSNorm 1", y: -86, h: 14, w: 140, col: "#7ee787", d: "Pre-Norm：先进归一化稳住分布，再进注意力。" },
+  { name: "Multi-Head Attn + RoPE", y: -44, h: 52, w: 165, col: "#58a6ff", d: "约占单层 ~33% 参数。词间 Q/K/V 检索搬运信息 + 旋转位置编码。" },
+  { name: "Add (残差 1)", y: -6, h: 12, w: 140, col: "#e3b341", d: "残差高速路：x = x + attn(norm1(x))。" },
+  { name: "RMSNorm 2", y: 16, h: 14, w: 140, col: "#7ee787", d: "送入 FFN 前再次 RMSNorm 稳定尺度。" },
+  { name: "SwiGLU FFN (巨塔!)", y: 72, h: 86, w: 195, col: "#ffa657", d: "约占单层 <b>~67% 参数</b>！先把特征展开到高维再压回，大模型事实记忆主力。" },
+  { name: "Add (残差 2)", y: 128, h: 12, w: 140, col: "#e3b341", d: "输出形状依旧 [B,T,D]，无缝循环堆叠 32~80 层！" },
+  { name: "LM Head 输出词表", y: 160, h: 28, w: 170, col: "#d2a8ff", d: "线性投影到词表 V 维输出 Logits。" },
+];
+let sel = 5;
+const stage = createGL3DStage(document.getElementById("stageMount"), {
+  yaw: -0.42, pitch: 0.22, dist: 560, ty: 20, height: "clamp(400px,56vh,540px)",
+  onFrame(g, t) {
+    g.grid(260, 220, 48, -145);
+    // Vertical glowing residual highway pipe on the left!
+    g.line(-118, -120, 0, -118, 128, 0, 0.89, 0.70, 0.25, 0.9);
+    const pulseY = -120 + ((t * 95) % 248);
+    g.box(-118, pulseY, 0, 12, 12, 12, 1, 0.88, 0.3, 1);
+    g.label("残差高速路 +x", -155, 0, 0, "#e3b341");
+
+    BLOCKS.forEach((b, i) => {
+      const rgb = g.rgb(b.col);
+      const hi = i === sel;
+      const sx = hi ? b.w * 1.12 : b.w;
+      g.box(0, b.y, 0, sx, b.h - 2, hi ? 130 : 110, rgb[0], rgb[1], rgb[2], hi ? 1.0 : 0.62);
+      g.label(b.name, sx/2 + 16, b.y, 0, hi ? "#e3b341" : b.col, "", "left");
+    });
+  }
+});
+const box = document.getElementById("layerBtns");
+function updateUI(){
+  box.querySelectorAll("button").forEach((btn,i)=>btn.classList.toggle("active",i===sel));
+  document.getElementById("lDesc").innerHTML = `<b style="color:${BLOCKS[sel].col}">${BLOCKS[sel].name}：</b>${BLOCKS[sel].d}`;
+  stage.setCamera({ ty: BLOCKS[sel].y * 0.6 });
 }
-
-function render() {
-  const B = +document.getElementById("bS").value;
-  const T = +document.getElementById("tS").value;
-  const D = +document.getElementById("dS").value;
-  const L = +document.getElementById("lS").value;
-  document.getElementById("bV").textContent = B;
-  document.getElementById("tV").textContent = T;
-  document.getElementById("dV").textContent = D;
-  document.getElementById("lV").textContent = L;
-
-  const F = Math.round(D * 2.667 / 256) * 256;
-  const attnP = 4 * D * D;           // Q,K,V,O approx (MHA)
-  const ffnP = 3 * D * F;            // SwiGLU 3 matrices
-  const totB = L * (attnP + ffnP) / 1e9;
-  document.getElementById("pAttn").textContent = (attnP / 1e6).toFixed(1) + "M";
-  document.getElementById("pFfn").textContent = (ffnP / 1e6).toFixed(1) + "M";
-  document.getElementById("pTot").textContent = totB.toFixed(2) + "B";
-
-  const steps = getSteps(B, T, D);
-  document.getElementById("blockFlow").innerHTML = steps.map((s, i) => `
-    <button type="button" data-i="${i}" style="text-align:left;padding:9px 12px;border-radius:8px;cursor:pointer;
-      background:${i===sel?'rgba(88,166,255,0.18)':'var(--card2)'};
-      border:1px solid ${i===sel?'#e3b341':'var(--line)'};color:var(--fg);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-      <b style="font-size:.86rem;color:${s.col}">${s.name}</b>
-      <span style="font-family:monospace;font-size:.75rem;color:var(--muted)">${s.shape}</span>
-    </button>
-  `).join("");
-  document.querySelectorAll("[data-i]").forEach(b => b.onclick = () => { sel = +b.dataset.i; render(); });
-
-  const cur = steps[sel];
-  document.getElementById("blockDetail").innerHTML = `
-    <div style="font-size:1rem;font-weight:700;color:${cur.col};margin-bottom:6px">${cur.name}</div>
-    <div style="margin-bottom:8px">Shape 变化：<span class="formula">${cur.shape}</span></div>
-    <div style="color:#c9d1d9">${cur.d}</div>`;
-}
-
-["bS","tS","dS","lS"].forEach(id => document.getElementById(id).addEventListener("input", render));
-render();
+BLOCKS.forEach((b,i)=>{
+  const btn = document.createElement("button"); btn.className="btn sm"; btn.textContent = b.name.split(" ")[0];
+  btn.onclick = () => { sel = i; updateUI(); }; box.appendChild(btn);
+});
+updateUI();
 </script>
 </body>
 </html>

@@ -3,159 +3,49 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>S5 · LayerNorm vs BatchNorm vs RMSNorm</title>
+<title>S5 · 3D [B,T,D] 立方体归一化切片（LN/BN/RMSNorm）</title>
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
-<nav class="site-nav">
-  <div class="nav-inner">
-    <a class="brand" href="../index.html"><span class="brand-dot"></span>AI 学习工作台</a>
-    <div class="nav-links">
-      <a href="../index.html">首页</a>
-      <a href="../depth-axis.html">概念深度轴</a>
-      <a href="../timeline.html">技术时间轴</a>
-      <a class="active" href="norm-compare.html">S5 归一化</a>
-    </div>
-  </div>
-</nav>
-
-<main class="wrap">
-  <section class="hero">
-    <div class="btn-row" style="margin-bottom:6px">
-      <span class="badge s1">S5 · Transformer 专区</span>
-      <span class="badge">对应概念：c32</span>
-    </div>
-    <h1>LayerNorm vs BatchNorm vs RMSNorm</h1>
-    <p>一眼看清三种归一化到底是在<b>哪一个维度</b>算均值和方差（横着算还是竖着算），为什么 Transformer 全都用 LN / RMSNorm 而不用 BN。</p>
+<nav class="site-nav"></nav>
+<main class="wrap" style="max-width:1320px">
+  <section class="hero" style="padding:14px 18px;margin-bottom:10px">
+    <span class="badge s1">3D WebGL · S5</span>
+    <h1 style="margin:4px 0 2px;font-size:1.3rem">3D 张量立方体归一化切片：LN vs BN vs RMSNorm</h1>
+    <p style="font-size:.86rem">一键切换高亮切片方向——一眼记住 <b>LN/RMSNorm 沿着单个词自己的 D 维算</b>，<b>BN 跨 Batch/Seq 竖切</b>！</p>
   </section>
-
-  <div class="panel" style="margin-bottom:14px">
-    <div class="btn-row" style="margin-bottom:12px">
-      <button class="btn sm active" data-mode="ln">LayerNorm (Transformer 标配)</button>
-      <button class="btn sm" data-mode="bn">BatchNorm (CNN 常用)</button>
-      <button class="btn sm" data-mode="rms">RMSNorm (LLaMA/Qwen/DeepSeek)</button>
-    </div>
-    <svg id="normSvg" class="diagram" viewBox="0 0 760 280"></svg>
-    <div id="normExplain" style="margin-top:10px;padding:10px;border-radius:8px;background:var(--card2);border:1px solid var(--line);font-size:.86rem"></div>
-  </div>
-
-  <div class="explain-grid">
-    <div class="panel">
-      <h3 style="margin:0 0 6px;font-size:.98rem">1 分钟看懂</h3>
-      <p style="margin:0;font-size:.85rem;color:var(--muted)">
-        • <b>BatchNorm</b>：竖着算——同一特征列跨不同样本归一化；推理时单条输入没 Batch，只能靠训练滑动平均。<br>
-        • <b>LayerNorm</b>：横着算——同一个词自己的所有特征维归一化，不依赖 Batch 大小，适配变长文本。<br>
-        • <b>RMSNorm</b>：去掉了「减均值」步骤，只除均方根，效果持平但省算力更快。
-      </p>
-    </div>
-    <div class="panel">
-      <h3 style="margin:0 0 6px;font-size:.98rem">1 道检查题</h3>
-      <p style="margin:0 0 8px;font-size:.85rem;color:#e6edf3">
-        如果线上推理时每次只进来 <code>Batch = 1</code> 条对话，为什么 BatchNorm 会出问题而 LayerNorm 毫无压力？
-      </p>
-      <button class="btn sm" id="quizBtn">显示 / 隐藏答案</button>
-      <div class="quiz-ans" id="quizAns">
-        BatchNorm 需要跨样本算均值方差，<code>Batch = 1</code> 算不出批统计；LayerNorm 只在一个词自己的特征维度（例如 4096 维）里算均值方差，与 Batch 大小完全无关。
-      </div>
+  <div id="stageMount"></div>
+  <div class="panel" style="margin-top:12px">
+    <div class="btn-row">
+      <button class="btn sm active" data-m="ln">LayerNorm（切单个 Token 的 D 维）</button>
+      <button class="btn sm" data-m="rms">RMSNorm（同 LN，省减均值更快）</button>
+      <button class="btn sm" data-m="bn">BatchNorm（跨所有 Batch/Seq 切同特征）</button>
     </div>
   </div>
-
-  <footer>
-    <a href="residual-grad.html">← 上一个：S4 残差梯度</a> · <a href="attention-qkv.html">下一个：S6 Self-Attention QKV →</a>
-  </footer>
+  <footer><a href="residual-grad.html">← S4 3D 梯度塔</a> · <a href="sampling.html">下一个：S8 3D 采样高塔 →</a></footer>
 </main>
-
-<script>
-const MAT = [
-  [12,  2, 50, -4,  9, 18],
-  [ 8,  6, 42,  1, 11, 15],
-  [15, -3, 60,  5,  7, 22],
-  [ 5,  4, 38, -2, 14, 12],
-];
-const ROW_LABELS = ["Token 1 (样本A)", "Token 2 (样本A)", "Token 3 (样本B)", "Token 4 (样本B)"];
-const COL_LABELS = ["d₀", "d₁", "d₂", "d₃", "d₄", "d₅"];
-let mode = "ln";
-
-function calcStats(arr) {
-  const mean = arr.reduce((a,b)=>a+b,0) / arr.length;
-  const variance = arr.reduce((a,b)=>a+(b-mean)*(b-mean),0) / arr.length;
-  const rms = Math.sqrt(arr.reduce((a,b)=>a+b*b,0) / arr.length);
-  return { mean, std: Math.sqrt(variance + 1e-6), rms: rms + 1e-6 };
-}
-
-function render() {
-  const svg = document.getElementById("normSvg");
-  const startX = 160, startY = 48, cw = 84, ch = 46;
-  let html = "";
-
-  COL_LABELS.forEach((lbl, j) => {
-    html += `<text x="${startX + j*cw + cw/2}" y="${startY - 14}" text-anchor="middle" fill="#8b949e" font-size="11.5" font-family="monospace">${lbl} (特征)</text>`;
-  });
-
-  const colColors = ["#58a6ff", "#7ee787", "#ffa657", "#d2a8ff", "#f778ba", "#56d4dd"];
-
-  for (let i = 0; i < 4; i++) {
-    html += `<text x="${startX - 12}" y="${startY + i*ch + 27}" text-anchor="end" fill="#c9d1d9" font-size="11">${ROW_LABELS[i]}</text>`;
-    const rowStat = calcStats(MAT[i]);
-
-    for (let j = 0; j < 6; j++) {
-      const val = MAT[i][j];
-      const colVals = MAT.map(r => r[j]);
-      const colStat = calcStats(colVals);
-      let normVal = 0;
-      let stroke = "#30363d";
-      let fill = "#161b22";
-
-      if (mode === "ln") {
-        normVal = (val - rowStat.mean) / rowStat.std;
-        stroke = colColors[i];
-        fill = "rgba(88,166,255,0.12)";
-      } else if (mode === "rms") {
-        normVal = val / rowStat.rms;
-        stroke = "#7ee787";
-        fill = "rgba(126,231,135,0.11)";
-      } else {
-        normVal = (val - colStat.mean) / colStat.std;
-        stroke = colColors[j];
-        fill = "rgba(255,166,87,0.11)";
-      }
-
-      const x = startX + j*cw + 4, y = startY + i*ch + 4;
-      html += `<rect x="${x}" y="${y}" width="${cw-8}" height="${ch-8}" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="${mode==='bn' ? 1.8 : 1.5}"/>`;
-      html += `<text x="${x+(cw-8)/2}" y="${y+16}" text-anchor="middle" fill="#8b949e" font-size="9.5" font-family="monospace">原:${val}</text>`;
-      html += `<text x="${x+(cw-8)/2}" y="${y+31}" text-anchor="middle" fill="#e6edf3" font-size="11.5" font-weight="700" font-family="monospace">${normVal.toFixed(2)}</text>`;
-    }
-  }
-
-  // Group bracket labels
-  if (mode === "ln" || mode === "rms") {
-    html += `<rect x="${startX - 2}" y="${startY + 2}" width="${6*cw + 4}" height="${ch - 4}" rx="8" fill="none" stroke="${mode==='ln'?'#58a6ff':'#7ee787'}" stroke-width="2.6" stroke-dasharray="6,3"/>`;
-    html += `<text x="${startX + 3*cw}" y="${startY + 4*ch + 24}" text-anchor="middle" fill="${mode==='ln'?'#58a6ff':'#7ee787'}" font-size="12" font-weight="700">← 横向归一化：每个 Token 自己内部 6 维一起算${mode==='rms'?'均方根（省去减均值！）':'均值与方差'} →</text>`;
-  } else {
-    html += `<rect x="${startX + 2}" y="${startY - 2}" width="${cw - 4}" height="${4*ch + 4}" rx="8" fill="none" stroke="#ffa657" stroke-width="2.6" stroke-dasharray="6,3"/>`;
-    html += `<text x="${startX + 3*cw}" y="${startY + 4*ch + 24}" text-anchor="middle" fill="#ffa657" font-size="12" font-weight="700">↕ 纵向归一化：同一特征列跨所有样本算均值与方差</text>`;
-  }
-
-  svg.innerHTML = html;
-
-  const ex = {
-    ln: "<b>LayerNorm：</b>公式 <code>(x − mean) / √(var + ε) · γ + β</code>。每个词向量独立归一化，完全不受 Batch 大小影响。",
-    bn: "<b>BatchNorm：</b>跨整个 Batch 的同一列计算均值和方差。在 CV 卷积图像里很好用，但变长序列和单样本推理时很尴尬。",
-    rms: "<b>RMSNorm：</b>公式 <code>x / √(mean(x²) + ε) · γ</code>。去掉了减均值和 β 偏移，少一次统计计算，速度更快、精度一样好，现代开源大模型（LLaMA/Qwen/DeepSeek）首选。"
-  };
-  document.getElementById("normExplain").innerHTML = ex[mode];
-}
-
-document.querySelectorAll("[data-mode]").forEach(btn => {
-  btn.addEventListener("click", () => {
-    mode = btn.dataset.mode;
-    document.querySelectorAll("[data-mode]").forEach(b => b.classList.toggle("active", b === btn));
-    render();
-  });
-});
-document.getElementById("quizBtn").addEventListener("click", () => document.getElementById("quizAns").classList.toggle("show"));
-render();
-</script>
+<script src="../assets/gl3d.js"></script>
 <script src="../assets/shell.js"></script>
+<script>
+let mode = "ln";
+createGL3DStage(document.getElementById("stageMount"), {
+  yaw: -0.52, pitch: 0.36, dist: 480, height: "clamp(380px,54vh,520px)",
+  onFrame(g) {
+    g.grid(240, 200, 48, -95);
+    const B=4, T=5, D=6, cs=28;
+    for(let b=0;b<B;b++) for(let t=0;t<T;t++) for(let d=0;d<D;d++){
+      const x=(d-(D-1)/2)*cs, y=(t-(T-1)/2)*cs, z=(b-(B-1)/2)*cs;
+      const hi = mode==="bn" ? (d===2) : (b===1 && t===2);
+      const col = hi ? (mode==="bn"?[1,0.65,0.34]:(mode==="rms"?[0.49,0.91,0.53]:[0.34,0.65,1])) : [0.22,0.26,0.33];
+      g.box(x, y, z, cs-4, cs-4, cs-4, col[0], col[1], col[2], hi?1.0:0.32);
+    }
+    g.label("D 特征维 →", 125, -90, 0, "#79c0ff");
+    g.label("↑ T 词序维", -115, 30, 0, "#8b949e");
+    g.label("B 样本维 ↙", -60, -90, 90, "#8b949e");
+    g.label(mode==="bn"?"BatchNorm：同一特征跨所有样本":(mode==="rms"?"RMSNorm：单 Token 内部除 RMS":"LayerNorm：单 Token 内部均值方差"), 0, 115, 0, "#e3b341");
+  }
+});
+document.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{ mode=b.dataset.m; document.querySelectorAll("[data-m]").forEach(x=>x.classList.toggle("active",x===b)); });
+</script>
 </body>
 </html>

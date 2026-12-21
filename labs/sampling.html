@@ -3,174 +3,63 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>S8 · 解码采样（Temperature / Top-K / Top-P）</title>
+<title>S8 · 3D 解码采样概率高塔与截断激光面</title>
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
-<nav class="site-nav">
-  <div class="nav-inner">
-    <a class="brand" href="../index.html"><span class="brand-dot"></span>AI 学习工作台</a>
-    <div class="nav-links">
-      <a href="../index.html">首页</a>
-      <a href="../depth-axis.html">概念深度轴</a>
-      <a href="../timeline.html">技术时间轴</a>
-      <a class="active" href="sampling.html">S8 采样</a>
-    </div>
-  </div>
-</nav>
-
-<main class="wrap">
-  <section class="hero">
-    <div class="btn-row" style="margin-bottom:6px">
-      <span class="badge s1">S8 · 推理与生成</span>
-      <span class="badge">对应概念：c62</span>
-    </div>
-    <h1>解码采样实验室（Temperature / Top-K / Top-P）</h1>
-    <p>拖动三个最常用的 API 采样参数，看下一个 Token 的概率分布怎么被压陡、截断，并点击「抽一次」模拟 LLM 吐下一个词。</p>
+<nav class="site-nav"></nav>
+<main class="wrap" style="max-width:1320px">
+  <section class="hero" style="padding:14px 18px;margin-bottom:10px">
+    <span class="badge s1">3D WebGL · S8</span>
+    <h1 style="margin:4px 0 2px;font-size:1.3rem">3D 解码采样高塔：Temperature / Top-K / Top-P</h1>
+    <p style="font-size:.86rem">拖动温度与门槛实时看着 8 座候选词概率塔升降、被暗灰截断，点「抽一次」让金色光球选中下一个词！</p>
   </section>
-
-  <div class="panel" style="margin-bottom:14px">
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px">
-      <div class="ctrl-group" style="margin:0">
-        <div class="ctrl-label"><span>Temperature (温度)</span><b id="tVal">1.00</b></div>
-        <input type="range" id="tSlider" min="0.1" max="2.0" step="0.05" value="1.0">
-      </div>
-      <div class="ctrl-group" style="margin:0">
-        <div class="ctrl-label"><span>Top-K (保留前 K 个词)</span><b id="kVal">8</b></div>
-        <input type="range" id="kSlider" min="1" max="8" step="1" value="8">
-      </div>
-      <div class="ctrl-group" style="margin:0">
-        <div class="ctrl-label"><span>Top-P (累计概率门槛)</span><b id="pVal">1.00</b></div>
-        <input type="range" id="pSlider" min="0.2" max="1.0" step="0.05" value="1.0">
-      </div>
+  <div id="stageMount"></div>
+  <div class="panel" style="margin-top:12px">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px">
+      <div class="ctrl-group" style="margin:0"><div class="ctrl-label"><span>Temperature</span><b id="tV">1.00</b></div><input type="range" id="tS" min="0.1" max="2.0" step="0.05" value="1.0"></div>
+      <div class="ctrl-group" style="margin:0"><div class="ctrl-label"><span>Top-K</span><b id="kV">8</b></div><input type="range" id="kS" min="1" max="8" value="8"></div>
+      <div class="ctrl-group" style="margin:0"><div class="ctrl-label"><span>Top-P</span><b id="pV">1.00</b></div><input type="range" id="pS" min="0.2" max="1.0" step="0.05" value="1.0"></div>
     </div>
-    <div class="btn-row" style="margin-top:10px">
-      <button class="btn primary sm" id="sampleBtn">🎲 采样下一个词</button>
-      <button class="btn sm" id="presetCode">写代码模式 (T=0.2, P=0.8)</button>
-      <button class="btn sm" id="presetWrite">创意写作 (T=1.3, K=6)</button>
-      <span id="pickedMsg" style="font-size:.86rem;color:#7ee787;font-weight:700"></span>
-    </div>
+    <div class="btn-row" style="margin-top:8px"><button class="btn primary sm" id="pickBtn">🎲 采样下一个词</button><span id="pickMsg" style="color:#e3b341;font-weight:700"></span></div>
   </div>
-
-  <div class="panel">
-    <b style="font-size:.93rem;display:block;margin-bottom:8px">提示词：「今天天气真好，我想去 ____」 候选词概率分布</b>
-    <div id="barsBox" style="display:flex;flex-direction:column;gap:8px"></div>
-  </div>
-
-  <div class="explain-grid">
-    <div class="panel">
-      <h3 style="margin:0 0 6px;font-size:.98rem">1 分钟看懂</h3>
-      <p style="margin:0;font-size:.85rem;color:var(--muted)">
-        • <b>Temperature</b>：先给 logits 除以 T 再过 Softmax。<code>T &lt; 1</code> 强者愈强更确定；<code>T &gt; 1</code> 分布拉平更爱冒险。<br>
-        • <b>Top-K</b>：只留分数最高的 K 个词，其余概率清零。<br>
-        • <b>Top-P (Nucleus)</b>：按概率从高到低累加，刚超过 P 的那一批保留，动态自适应候选数。
-      </p>
-    </div>
-    <div class="panel">
-      <h3 style="margin:0 0 6px;font-size:.98rem">实践建议</h3>
-      <p style="margin:0;font-size:.85rem;color:var(--muted)">
-        • <b>JSON 输出 / 代码生成 / Agent 工具调用</b>：把 <code>Temperature</code> 调低到 <code>0 ~ 0.2</code>。<br>
-        • <b>文案 / 头脑风暴</b>：调到 <code>0.8 ~ 1.2</code> 并配合 <code>Top-P = 0.9</code> 防止蹦出离谱胡话。
-      </p>
-    </div>
-  </div>
-
-  <footer>
-    <a href="rope.html">← 上一个：S7 RoPE</a> · <a href="flash-attention.html">下一个：S9 FlashAttention →</a>
-  </footer>
+  <footer><a href="norm-compare.html">← S5 3D 归一化</a> · <a href="kv-gqa-mla.html">下一个：N2 3D KV Cache 塔 →</a></footer>
 </main>
-
+<script src="../assets/gl3d.js"></script>
+<script src="../assets/shell.js"></script>
 <script>
-const CANDIDATES = [
-  { w: "公园", l: 3.4 },
-  { w: "海边", l: 2.9 },
-  { w: "散步", l: 2.6 },
-  { w: "爬山", l: 2.0 },
-  { w: "睡觉", l: 1.4 },
-  { w: "咖啡馆", l: 1.1 },
-  { w: "火星", l: 0.2 },
-  { w: "写代码", l: -0.3 },
-];
-let lastPicked = null;
-
-function computeProbs() {
-  const T = +document.getElementById("tSlider").value;
-  const K = +document.getElementById("kSlider").value;
-  const P = +document.getElementById("pSlider").value;
-  document.getElementById("tVal").textContent = T.toFixed(2);
-  document.getElementById("kVal").textContent = K;
-  document.getElementById("pVal").textContent = P.toFixed(2);
-
-  const scaled = CANDIDATES.map(c => c.l / T);
-  const mx = Math.max(...scaled);
-  const exps = scaled.map(v => Math.exp(v - mx));
-  const sum = exps.reduce((a,b)=>a+b,0);
-  let items = CANDIDATES.map((c,i) => ({ w: c.w, l: c.l, baseP: exps[i]/sum, kept: true }));
-
-  // Top-K filter
-  items.forEach((it, i) => { if (i >= K) it.kept = false; });
-
-  // Top-P filter (among remaining)
-  let cum = 0;
-  let cut = false;
-  const keptSum = items.reduce((a,it)=>a+(it.kept?it.baseP:0),0) || 1;
-  items.forEach(it => {
-    if (!it.kept) return;
-    if (cut) { it.kept = false; return; }
-    cum += it.baseP / keptSum;
-    if (cum >= P) cut = true;
-  });
-
-  const finalSum = items.reduce((a,it)=>a+(it.kept?it.baseP:0),0) || 1;
-  items.forEach(it => { it.finalP = it.kept ? it.baseP / finalSum : 0; });
+const CANDS = [{w:"公园",l:3.4},{w:"海边",l:2.9},{w:"散步",l:2.6},{w:"爬山",l:2.0},{w:"睡觉",l:1.4},{w:"咖啡馆",l:1.1},{w:"火星",l:0.2},{w:"写代码",l:-0.3}];
+let picked = -1;
+function calc(){
+  const T=+document.getElementById("tS").value, K=+document.getElementById("kS").value, P=+document.getElementById("pS").value;
+  document.getElementById("tV").textContent=T.toFixed(2); document.getElementById("kV").textContent=K; document.getElementById("pV").textContent=P.toFixed(2);
+  const sc=CANDS.map(c=>c.l/T), mx=Math.max(...sc), ex=sc.map(v=>Math.exp(v-mx)), sm=ex.reduce((a,b)=>a+b,0);
+  const items=CANDS.map((c,i)=>({...c,baseP:ex[i]/sm,kept:i<K}));
+  let cum=0, cut=false; const ks=items.reduce((a,it)=>a+(it.kept?it.baseP:0),0)||1;
+  items.forEach(it=>{ if(!it.kept)return; if(cut){it.kept=false;return;} cum+=it.baseP/ks; if(cum>=P)cut=true; });
+  const fs=items.reduce((a,it)=>a+(it.kept?it.baseP:0),0)||1;
+  items.forEach(it=>{ it.p = it.kept ? it.baseP/fs : 0; });
   return items;
 }
-
-function render() {
-  const items = computeProbs();
-  const box = document.getElementById("barsBox");
-  box.innerHTML = items.map(it => {
-    const pct = (it.finalP * 100).toFixed(1);
-    const isPick = it.w === lastPicked;
-    return `
-      <div style="display:grid;grid-template-columns:72px 1fr 58px;gap:10px;align-items:center;opacity:${it.kept?1:0.3}">
-        <span style="font-size:.88rem;font-weight:${isPick?700:500};color:${isPick?'#e3b341':'#e6edf3'}">${it.w}</span>
-        <div style="height:20px;background:#0b0f14;border:1px solid ${isPick?'#e3b341':'#30363d'};border-radius:6px;overflow:hidden">
-          <div style="height:100%;width:${Math.max(0,it.finalP*100)}%;background:${isPick?'#e3b341':(it.kept?'#58a6ff':'#484f58')};transition:width .2s"></div>
-        </div>
-        <span style="font-family:monospace;font-size:.82rem;text-align:right;color:${it.kept?'#7ee787':'#6e7681'}">${it.kept ? pct+'%' : '截断'}</span>
-      </div>`;
-  }).join("");
-}
-
-document.getElementById("sampleBtn").addEventListener("click", () => {
-  const items = computeProbs();
-  let r = Math.random();
-  let chosen = items.find(it => it.kept)?.w || items[0].w;
-  for (const it of items) {
-    if (!it.kept) continue;
-    r -= it.finalP;
-    if (r <= 0) { chosen = it.w; break; }
+createGL3DStage(document.getElementById("stageMount"), {
+  yaw: -0.22, pitch: 0.28, dist: 500, height: "clamp(360px,50vh,480px)",
+  onFrame(g) {
+    g.grid(280, 140, 48, -75);
+    const items = calc();
+    items.forEach((it, i) => {
+      const x = (i - 3.5) * 56;
+      const h = Math.max(6, it.p * 220);
+      const col = i === picked ? [0.95, 0.78, 0.22] : (it.kept ? [0.34, 0.65, 1.0] : [0.22, 0.24, 0.28]);
+      g.box(x, -75 + h/2, 0, 36, h, 36, col[0], col[1], col[2], it.kept ? 0.96 : 0.3);
+      g.label(it.w, x, -95, 0, i===picked?"#e3b341":(it.kept?"#e6edf3":"#6e7681"), it.kept?`${(it.p*100).toFixed(1)}%`:"截断");
+    });
   }
-  lastPicked = chosen;
-  document.getElementById("pickedMsg").textContent = `抽中：「${chosen}」`;
-  render();
 });
-document.getElementById("presetCode").addEventListener("click", () => {
-  document.getElementById("tSlider").value = 0.2;
-  document.getElementById("kSlider").value = 8;
-  document.getElementById("pSlider").value = 0.8;
-  render();
-});
-document.getElementById("presetWrite").addEventListener("click", () => {
-  document.getElementById("tSlider").value = 1.3;
-  document.getElementById("kSlider").value = 6;
-  document.getElementById("pSlider").value = 0.95;
-  render();
-});
-["tSlider","kSlider","pSlider"].forEach(id => document.getElementById(id).addEventListener("input", render));
-render();
+document.getElementById("pickBtn").onclick = () => {
+  const items = calc(); let r = Math.random(); picked = items.findIndex(it => it.kept);
+  for(let i=0;i<items.length;i++){ if(!items[i].kept)continue; r-=items[i].p; if(r<=0){picked=i;break;} }
+  document.getElementById("pickMsg").textContent = `抽中：「${items[picked].w}」`;
+};
 </script>
-<script src="../assets/shell.js"></script>
 </body>
 </html>

@@ -3,166 +3,83 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>A3 · 优化器峡谷赛跑（SGD vs Momentum vs Adam）</title>
+<title>A3 · 3D 损失峡谷曲面优化器赛跑</title>
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
-<nav class="site-nav">
-  <div class="nav-inner">
-    <a class="brand" href="../index.html"><span class="brand-dot"></span>AI 学习工作台</a>
-    <div class="nav-links">
-      <a href="../index.html">首页</a>
-      <a href="../depth-axis.html">概念深度轴</a>
-      <a href="../timeline.html">技术时间轴</a>
-      <a class="active" href="optimizers.html">A3 优化器</a>
-    </div>
-  </div>
-</nav>
-
-<main class="wrap">
-  <section class="hero">
-    <div class="btn-row" style="margin-bottom:6px">
-      <span class="badge info">A3 · 神经网络核心</span>
-      <span class="badge">对应概念：c09 / c23 / c34</span>
-    </div>
-    <h1>优化器峡谷赛跑（SGD vs Momentum vs Adam）</h1>
-    <p>在一个典型的「狭长损失峡谷」 <code>L(x, y) = 0.08·x² + 2.5·y²</code> 上（等价于没做特征缩放！），看三种优化器从同一起点出发怎么走到谷底 <code>(0, 0)</code>。</p>
+<nav class="site-nav"></nav>
+<main class="wrap" style="max-width:1320px">
+  <section class="hero" style="padding:14px 18px;margin-bottom:10px">
+    <span class="badge s1">3D WebGL · A3</span>
+    <h1 style="margin:4px 0 2px;font-size:1.3rem">真 3D 损失峡谷曲面：SGD vs Momentum vs Adam 滚球赛跑</h1>
+    <p style="font-size:.86rem">在真实的立体狭长碗谷 <code>L = 0.08x² + 2.5y²</code> 上看三颗发光体素同时下山——SGD 撞壁震荡、Momentum 惯性冲刺、Adam 稳准直达谷底！</p>
   </section>
-
-  <div class="panel" style="margin-bottom:14px">
+  <div id="stageMount"></div>
+  <div class="panel" style="margin-top:12px">
     <div class="btn-row" style="justify-content:space-between">
-      <div class="btn-row">
-        <button class="btn primary sm" id="startBtn">🏁 开始赛跑 (60 步)</button>
-        <button class="btn sm" id="resetBtn">重置</button>
-      </div>
-      <div class="btn-row" style="font-size:.82rem">
-        <span style="color:#f85149">● SGD（来回震荡）</span>
-        <span style="color:#ffa657">● Momentum（带惯性冲刺）</span>
-        <span style="color:#7ee787">● Adam（自适应稳准狠）</span>
-      </div>
+      <div class="btn-row"><button class="btn primary sm" id="goBtn">🏁 开始下山赛跑</button><button class="btn sm" id="rstBtn">重置</button></div>
+      <div id="optTxt" style="font-family:monospace;font-size:.82rem;color:#c9d1d9"></div>
     </div>
   </div>
-
-  <div class="panel">
-    <canvas id="optCanvas" width="760" height="320"></canvas>
-    <div id="optInfo" style="margin-top:8px;font-size:.84rem;color:var(--muted);font-family:monospace"></div>
-  </div>
-
-  <div class="explain-grid">
-    <div class="panel">
-      <h3 style="margin:0 0 6px;font-size:.98rem">1 分钟看懂</h3>
-      <p style="margin:0;font-size:.85rem;color:var(--muted)">
-        • <b>SGD</b>：只在意当前坡度，遇到狭长峡谷就在陡壁上疯狂左右震荡，水平方向慢如蜗牛。<br>
-        • <b>Momentum</b>：攒着历史惯性，上下震荡互相抵消、水平方向加速往前冲。<br>
-        • <b>Adam</b>：既保留动量，又按每个方向历史梯度平方自动调整步长，陡壁小步稳走、缓坡大步前进。
-      </p>
-    </div>
-  </div>
-
-  <footer>
-    <a href="cnn-conv.html">← 上一个：A2 CNN 卷积</a> · <a href="lstm-gates.html">下一个：A4 LSTM 门控记忆 →</a>
-  </footer>
+  <footer><a href="diffusion.html">← A10 3D 扩散云</a> · <a href="kmeans.html">下一个：A5 3D K-Means →</a></footer>
 </main>
-
+<script src="../assets/gl3d.js"></script>
+<script src="../assets/shell.js"></script>
 <script>
-const L = (x,y) => 0.08 * x * x + 2.5 * y * y;
-const grad = (x,y) => [0.16 * x, 5.0 * y];
-
-let timer = null, step = 0;
-let sgd, mom, adam, tSGD, tMom, tAdam;
-
-function reset() {
-  if (timer) { clearInterval(timer); timer = null; }
-  step = 0;
-  sgd  = { x: -4.2, y: 1.1 };
-  mom  = { x: -4.2, y: 1.1, vx: 0, vy: 0 };
-  adam = { x: -4.2, y: 1.1, mx: 0, my: 0, vx: 0, vy: 0 };
-  tSGD = [[sgd.x, sgd.y]];
-  tMom = [[mom.x, mom.y]];
-  tAdam = [[adam.x, adam.y]];
-  draw();
+const L = (x,z) => 0.08*x*x + 2.5*z*z;
+const gr = (x,z) => [0.16*x, 5.0*z];
+const toY = (x,z) => -75 + Math.min(4.5, L(x,z)) * 30;
+let sgd, mom, adam, tS, tM, tA, step=0, timer=null;
+function reset(){
+  if(timer){clearInterval(timer);timer=null;} step=0;
+  sgd={x:-4.2,z:1.05}; mom={x:-4.2,z:1.05,vx:0,vz:0}; adam={x:-4.2,z:1.05,mx:0,mz:0,vx:0,vz:0};
+  tS=[[sgd.x,sgd.z]]; tM=[[mom.x,mom.z]]; tA=[[adam.x,adam.z]];
 }
-
-function draw() {
-  const c = document.getElementById("optCanvas");
-  const ctx = c.getContext("2d");
-  const w = c.width, h = c.height;
-  ctx.clearRect(0, 0, w, h);
-
-  const toX = x => ((x + 5) / 10) * w;
-  const toY = y => h/2 - (y / 1.9) * (h/2 - 14);
-
-  // Contour ellipses
-  ctx.strokeStyle = "#242b35";
-  ctx.lineWidth = 1;
-  [0.2, 0.7, 1.6, 3.0, 5.0].forEach(lv => {
-    ctx.beginPath();
-    ctx.ellipse(toX(0), toY(0), Math.sqrt(lv/0.08) * (w/10), Math.sqrt(lv/2.5) * ((h/2-14)/1.9), 0, 0, Math.PI * 2);
-    ctx.stroke();
-  });
-
-  // Valley target
-  ctx.beginPath(); ctx.arc(toX(0), toY(0), 6, 0, Math.PI * 2);
-  ctx.fillStyle = "#e3b341"; ctx.fill();
-  ctx.fillStyle = "#e3b341"; ctx.font = "11px monospace";
-  ctx.fillText("谷底 (0,0)", toX(0) + 10, toY(0) + 4);
-
-  const drawPath = (arr, col) => {
-    ctx.strokeStyle = col; ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    arr.forEach(([x,y], i) => i === 0 ? ctx.moveTo(toX(x), toY(y)) : ctx.lineTo(toX(x), toY(y)));
-    ctx.stroke();
-    const [lx, ly] = arr[arr.length - 1];
-    ctx.beginPath(); ctx.arc(toX(lx), toY(ly), 5.5, 0, Math.PI * 2);
-    ctx.fillStyle = col; ctx.fill();
-  };
-
-  drawPath(tSGD, "#f85149");
-  drawPath(tMom, "#ffa657");
-  drawPath(tAdam, "#7ee787");
-
-  document.getElementById("optInfo").textContent =
-    `Step ${step}/60 ｜ SGD Loss=${L(sgd.x,sgd.y).toFixed(3)} ｜ Momentum Loss=${L(mom.x,mom.y).toFixed(3)} ｜ Adam Loss=${L(adam.x,adam.y).toFixed(3)}`;
-}
-
-document.getElementById("startBtn").addEventListener("click", () => {
+reset();
+createGL3DStage(document.getElementById("stageMount"), {
+  yaw: -0.45, pitch: 0.48, dist: 510, height: "clamp(380px,54vh,520px)",
+  onFrame(g) {
+    // 3D Valley mesh
+    const nx=22, nz=16;
+    for(let i=0;i<nx;i++) for(let j=0;j<nz;j++){
+      const x0=-4.6+i*(9.2/nx), x1=-4.6+(i+1)*(9.2/nx);
+      const z0=-1.3+j*(2.6/nz), z1=-1.3+(j+1)*(2.6/nz);
+      const sc=44;
+      const y00=toY(x0,z0), y10=toY(x1,z0), y11=toY(x1,z1), y01=toY(x0,z1);
+      const h=(L(x0,z0))/4.5;
+      g.quad(x0*sc,y00,z0*sc, x1*sc,y10,z0*sc, x1*sc,y11,z1*sc, x0*sc,y01,z1*sc,
+        0.12+0.35*h, 0.25+0.15*h, 0.55-0.25*h, 0.55);
+    }
+    const drawTrail = (arr, col) => {
+      for(let i=0;i<arr.length-1;i++){
+        const [x0,z0]=arr[i], [x1,z1]=arr[i+1];
+        g.line(x0*44,toY(x0,z0)+8,z0*44, x1*44,toY(x1,z1)+8,z1*44, col[0],col[1],col[2], 1);
+      }
+      const [lx,lz]=arr[arr.length-1];
+      g.box(lx*44,toY(lx,lz)+12,lz*44, 14,14,14, col[0],col[1],col[2], 1);
+    };
+    drawTrail(tS, [0.97,0.32,0.29]);
+    drawTrail(tM, [1.0,0.65,0.34]);
+    drawTrail(tA, [0.49,0.91,0.53]);
+    g.box(0,-72,0, 12,12,12, 0.9,0.75,0.25, 1);
+    g.label("谷底 (0,0)", 0, -45, 0, "#e3b341");
+    document.getElementById("optTxt").textContent =
+      `Step ${step}/60 ｜ 红SGD=${L(sgd.x,sgd.z).toFixed(2)} ｜ 橙Mom=${L(mom.x,mom.z).toFixed(2)} ｜ 绿Adam=${L(adam.x,adam.z).toFixed(2)}`;
+  }
+});
+document.getElementById("goBtn").onclick = () => {
   reset();
   timer = setInterval(() => {
-    if (step >= 60) { clearInterval(timer); timer = null; return; }
-    step++;
-    // SGD
-    let [gx, gy] = grad(sgd.x, sgd.y);
-    sgd.x -= 0.34 * gx; sgd.y -= 0.34 * gy;
-    tSGD.push([sgd.x, sgd.y]);
-
-    // Momentum
-    [gx, gy] = grad(mom.x, mom.y);
-    mom.vx = 0.85 * mom.vx - 0.14 * gx;
-    mom.vy = 0.85 * mom.vy - 0.14 * gy;
-    mom.x += mom.vx; mom.y += mom.vy;
-    tMom.push([mom.x, mom.y]);
-
-    // Adam
-    [gx, gy] = grad(adam.x, adam.y);
-    const b1 = 0.9, b2 = 0.999, eps = 1e-8;
-    adam.mx = b1 * adam.mx + (1 - b1) * gx;
-    adam.my = b1 * adam.my + (1 - b1) * gy;
-    adam.vx = b2 * adam.vx + (1 - b2) * gx * gx;
-    adam.vy = b2 * adam.vy + (1 - b2) * gy * gy;
-    const mhx = adam.mx / (1 - Math.pow(b1, step));
-    const mhy = adam.my / (1 - Math.pow(b1, step));
-    const vhx = adam.vx / (1 - Math.pow(b2, step));
-    const vhy = adam.vy / (1 - Math.pow(b2, step));
-    adam.x -= 0.22 * mhx / (Math.sqrt(vhx) + eps);
-    adam.y -= 0.22 * mhy / (Math.sqrt(vhy) + eps);
-    tAdam.push([adam.x, adam.y]);
-
-    draw();
-  }, 60);
-});
-document.getElementById("resetBtn").addEventListener("click", reset);
-reset();
+    if(step++>=60){clearInterval(timer);timer=null;return;}
+    let [gx,gz]=gr(sgd.x,sgd.z); sgd.x-=0.34*gx; sgd.z-=0.34*gz; tS.push([sgd.x,sgd.z]);
+    [gx,gz]=gr(mom.x,mom.z); mom.vx=0.85*mom.vx-0.14*gx; mom.vz=0.85*mom.vz-0.14*gz; mom.x+=mom.vx; mom.z+=mom.vz; tM.push([mom.x,mom.z]);
+    [gx,gz]=gr(adam.x,adam.z); adam.mx=0.9*adam.mx+0.1*gx; adam.mz=0.9*adam.mz+0.1*gz; adam.vx=0.999*adam.vx+0.001*gx*gx; adam.vz=0.999*adam.vz+0.001*gz*gz;
+    adam.x-=0.22*(adam.mx/(1-0.9**step))/(Math.sqrt(adam.vx/(1-0.999**step))+1e-8);
+    adam.z-=0.22*(adam.mz/(1-0.9**step))/(Math.sqrt(adam.vz/(1-0.999**step))+1e-8);
+    tA.push([adam.x,adam.z]);
+  }, 55);
+};
+document.getElementById("rstBtn").onclick = reset;
 </script>
-<script src="../assets/shell.js"></script>
 </body>
 </html>

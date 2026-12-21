@@ -3,522 +3,156 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>S1 · MLP 前向/反向传播与 XOR 实验室</title>
+<title>S1 · 3D MLP 前向/反向传播与 XOR 决策曲面</title>
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
-<nav class="site-nav">
-  <div class="nav-inner">
-    <a class="brand" href="../index.html"><span class="brand-dot"></span>AI 学习工作台</a>
-    <div class="nav-links">
-      <a href="../index.html">首页</a>
-      <a href="../depth-axis.html">概念深度轴</a>
-      <a href="../timeline.html">技术时间轴</a>
-      <a class="active" href="mlp-backprop.html">S1 MLP</a>
-      <a href="mse-vs-ce.html">S2 交叉熵</a>
-    </div>
-  </div>
-</nav>
-
-<main class="wrap">
-  <section class="hero">
-    <div class="btn-row" style="margin-bottom:6px">
-      <span class="badge s1">S1 · 必做交互实验</span>
-      <span class="badge">对应概念：c25 / c26 / c27 / c28</span>
-    </div>
-    <h1>MLP 前向传播 / 反向传播与 XOR 决策边界</h1>
-    <p>真跑一个极简神经网络（2→2→1），支持单步观察「前向算数值 → 算损失 → 反向传梯度 → 更新权重」，对比单层感知机与多层感知机谁能“掰弯”直线解开 XOR。</p>
+<nav class="site-nav"></nav>
+<main class="wrap" style="max-width:1320px">
+  <section class="hero" style="padding:14px 18px;margin-bottom:10px">
+    <span class="badge s1">3D WebGL · S1</span>
+    <h1 style="margin:4px 0 2px;font-size:1.3rem">3D MLP 前向 / 反向传播与实时扭曲 XOR 决策曲面</h1>
+    <p style="font-size:.86rem">左侧立体网络实时流淌信号与梯度；右侧真跑梯度下降把 <b>3D XOR 决策地形</b> 从平坦斜坡一步步“掰弯”！</p>
   </section>
 
-  <div class="panel" style="margin-bottom:14px">
-    <div class="btn-row" style="justify-content:space-between">
+  <div id="stageMount"></div>
+
+  <div class="panel" style="margin-top:12px">
+    <div class="btn-row" style="justify-content:space-between;margin-bottom:8px">
       <div class="btn-row">
         <button class="btn primary sm" id="playBtn">▶ 自动训练</button>
-        <button class="btn sm" id="stepStageBtn">⏭ 单步阶段</button>
+        <button class="btn sm" id="stepBtn">⏭ 单步阶段</button>
         <button class="btn sm" id="run100Btn">⏩ +100 轮</button>
         <button class="btn sm" id="resetBtn">🔄 重置权重</button>
       </div>
       <div class="btn-row">
-        <button class="btn sm active" id="modeMlpBtn">双层 MLP (2→2→1)</button>
-        <button class="btn sm" id="modeSingleBtn">单层感知机 (2→1)</button>
+        <button class="btn sm active" id="mMlp">双层 MLP (2→2→1)</button>
+        <button class="btn sm" id="mSingle">单层感知机 (2→1)</button>
       </div>
     </div>
-
-    <div class="step-bar">
-      <div class="step-item on" id="st0">1. 前向传播<br><small>x → h → ŷ</small></div>
-      <div class="step-item" id="st1">2. 计算损失<br><small>½(ŷ − y)²</small></div>
-      <div class="step-item" id="st2">3. 反向传播<br><small>梯度倒流</small></div>
-      <div class="step-item" id="st3">4. 更新权重<br><small>w ← w − η·dw</small></div>
-    </div>
-
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:8px">
-      <div class="ctrl-group" style="margin:0">
-        <div class="ctrl-label"><span>学习率 η</span><b id="lrVal">0.50</b></div>
-        <input type="range" id="lrSlider" min="0.05" max="2.0" step="0.05" value="0.50">
-      </div>
-      <div class="ctrl-group" style="margin:0">
-        <div class="ctrl-label"><span>数据集</span><b id="dsVal">XOR（异或）</b></div>
-        <div class="btn-row">
-          <button class="btn sm active" data-ds="xor">XOR</button>
-          <button class="btn sm" data-ds="and">AND</button>
-          <button class="btn sm" data-ds="or">OR</button>
-        </div>
-      </div>
-      <div class="ctrl-group" style="margin:0">
-        <div class="ctrl-label"><span>激活函数</span><b id="actVal">Tanh</b></div>
-        <div class="btn-row">
-          <button class="btn sm active" data-act="tanh">Tanh</button>
-          <button class="btn sm" data-act="sigmoid">Sigmoid</button>
-          <button class="btn sm" data-act="relu">ReLU</button>
-        </div>
-      </div>
+    <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
+      <div class="kpi"><div class="k-lbl">Epoch</div><div class="k-val" id="epV">0</div></div>
+      <div class="kpi mse"><div class="k-lbl">平均损失</div><div class="k-val" id="lsV">0.000</div></div>
+      <div class="kpi ce"><div class="k-lbl">当前阶段</div><div class="k-val" id="stV" style="font-size:.95rem">前向传播</div></div>
     </div>
   </div>
-
-  <div class="lab-grid">
-    <div class="panel">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px">
-        <b style="font-size:.94rem">实时神经网络传播图（蓝线=正权重，红线=负权重）</b>
-        <span style="font-size:.78rem;color:var(--muted)" id="sampleBadge">当前单步样本：(0, 1) → 目标 y = 1</span>
-      </div>
-      <svg id="netSvg" class="diagram" viewBox="0 0 560 300"></svg>
-      <div id="stageExplain" style="margin-top:10px;padding:10px;border-radius:8px;background:var(--card2);border:1px solid var(--line);font-size:.84rem;color:#e6edf3"></div>
-      <div class="kpi-grid">
-        <div class="kpi"><div class="k-lbl">训练轮数 (Epoch)</div><div class="k-val" id="epochVal">0</div></div>
-        <div class="kpi mse"><div class="k-lbl">平均损失 (Mean Loss)</div><div class="k-val" id="lossVal">0.0000</div></div>
-      </div>
-    </div>
-
-    <div class="panel" style="display:flex;flex-direction:column;gap:12px">
-      <div>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-          <b style="font-size:.92rem">2D 决策边界（绿=预测 1，红=预测 0）</b>
-          <span style="font-size:.74rem;color:var(--muted)">XOR 对角分布</span>
-        </div>
-        <canvas id="boundaryCanvas" width="360" height="270"></canvas>
-      </div>
-      <div>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-          <b style="font-size:.92rem">Loss 下降曲线</b>
-          <span style="font-size:.74rem;color:var(--muted)">越接近 0 越准确</span>
-        </div>
-        <canvas id="lossCanvas" width="360" height="120"></canvas>
-      </div>
-    </div>
-  </div>
-
-  <div class="explain-grid">
-    <div class="panel">
-      <h3 style="margin:0 0 6px;font-size:.98rem">1 分钟看懂</h3>
-      <p style="margin:0;font-size:.85rem;color:var(--muted)">
-        • <b>单层感知机</b>只能画一条直线，永远切不开对角分布的 XOR（两个 1 在右上/左下或左上/右下）。<br>
-        • <b>双层 MLP</b> 中间的隐藏层神经元（h₁, h₂）各自先画一条直线，再由输出层把两条线组合起來——<b>直线叠加 + 非线性激活 = 弯曲边界</b>。<br>
-        • 反向传播只是把输出端的误差，按「链式法则」倒着分摊到每根权重线上。
-      </p>
-    </div>
-    <div class="panel">
-      <h3 style="margin:0 0 6px;font-size:.98rem">动手试一试</h3>
-      <p style="margin:0;font-size:.85rem;color:var(--muted)">
-        1. 先点「<b>单层感知机</b>」→「+100 轮」，看 XOR 的 Loss 永远卡在 0.125 附近。<br>
-        2. 切回「<b>双层 MLP</b>」→「<b>单步阶段</b>」连点 4 次，亲眼跟一遍 1→2→3→4 四个阶段。<br>
-        3. 再点「<b>▶ 自动训练</b>」，看决策边界怎么从一条斜线慢慢扭成一条带状通道把两个 1 包住。
-      </p>
-    </div>
-    <div class="panel">
-      <h3 style="margin:0 0 6px;font-size:.98rem">1 道检查题</h3>
-      <p style="margin:0 0 8px;font-size:.85rem;color:#e6edf3">
-        如果把双层 MLP 的隐藏层激活函数去掉（变成纯线性 `h = z`），它能解开 XOR 吗？为什么？
-      </p>
-      <button class="btn sm" id="quizBtn">显示 / 隐藏答案</button>
-      <div class="quiz-ans" id="quizAns">
-        <b>不能！</b> 去掉激活函数后，两层矩阵乘法 <code>(x·W₁)·W₂ = x·(W₁·W₂)</code> 依然等价于一个单层线性变换，画出来的决策边界永远是一条直线。
-      </div>
-    </div>
-  </div>
-
-  <footer>
-    <a href="../depth-axis.html">← 返回概念深度轴</a> · <a href="mse-vs-ce.html">下一个实验：S2 MSE vs 交叉熵 →</a>
-  </footer>
+  <footer><a href="../depth-axis.html">← 返回深度轴</a> · <a href="attention-qkv.html">下一个：S6 3D QKV 注意力 →</a></footer>
 </main>
-
-<script>
-const DATASETS = {
-  xor: { name: "XOR（异或）", pts: [[0,0,0],[0,1,1],[1,0,1],[1,1,0]] },
-  and: { name: "AND（与）",  pts: [[0,0,0],[0,1,0],[1,0,0],[1,1,1]] },
-  or:  { name: "OR（或）",   pts: [[0,0,0],[0,1,1],[1,0,1],[1,1,1]] },
-};
-
-let arch = "mlp"; // 'mlp' | 'single'
-let dsKey = "xor";
-let actName = "tanh";
-let lr = 0.50;
-let epoch = 0;
-let stage = 0; // 0: forward, 1: loss, 2: backward, 3: update
-let sampleIdx = 1; // default (0,1)->1 so values look rich
-let running = false;
-let timer = null;
-let lossHistory = [];
-
-// Weights
-let W1, b1, W2, b2; // MLP: W1[2][2], b1[2], W2[2], b2; Single: Ws[2], bs
-let Ws, bs;
-let lastTrace = null;
-
-function randW() { return (Math.random() * 2 - 1) * 1.4; }
-function sigmoid(x) { return 1 / (1 + Math.exp(-Math.max(-20, Math.min(20, x)))); }
-function act(x) {
-  if (actName === "tanh") return Math.tanh(x);
-  if (actName === "sigmoid") return sigmoid(x);
-  return x > 0 ? x : 0.05 * x; // leaky relu so hidden never dies completely in tiny demo
-}
-function actDerivFromOut(a, z) {
-  if (actName === "tanh") return 1 - a * a;
-  if (actName === "sigmoid") return a * (1 - a);
-  return z > 0 ? 1 : 0.05;
-}
-
-function resetWeights() {
-  stopAuto();
-  W1 = [[randW(), randW()], [randW(), randW()]]; // W1[hidden][input]
-  b1 = [randW() * 0.4, randW() * 0.4];
-  W2 = [randW(), randW()];
-  b2 = randW() * 0.4;
-  Ws = [randW(), randW()];
-  bs = randW() * 0.4;
-  epoch = 0;
-  stage = 0;
-  lossHistory = [];
-  computeSingleTrace(DATASETS[dsKey].pts[sampleIdx]);
-  recordLoss();
-  renderAll();
-}
-
-function forwardPoint(x0, x1) {
-  if (arch === "single") {
-    const z = Ws[0]*x0 + Ws[1]*x1 + bs;
-    const yHat = sigmoid(z);
-    return { x0, x1, z, yHat };
-  }
-  const z0 = W1[0][0]*x0 + W1[0][1]*x1 + b1[0];
-  const z1 = W1[1][0]*x0 + W1[1][1]*x1 + b1[1];
-  const h0 = act(z0), h1 = act(z1);
-  const zo = W2[0]*h0 + W2[1]*h1 + b2;
-  const yHat = sigmoid(zo);
-  return { x0, x1, z0, z1, h0, h1, zo, yHat };
-}
-
-function computeSingleTrace(pt) {
-  const [x0, x1, y] = pt;
-  const f = forwardPoint(x0, x1);
-  const err = f.yHat - y;
-  const loss = 0.5 * err * err;
-  // Output uses sigmoid + MSE here for clarity (matches 0.5*(yHat-y)^2)
-  const dOut = err * f.yHat * (1 - f.yHat);
-  if (arch === "single") {
-    lastTrace = {
-      ...f, y, err, loss, dOut,
-      dWs: [dOut * x0, dOut * x1],
-      dBs: dOut,
-    };
-  } else {
-    const dW2 = [dOut * f.h0, dOut * f.h1];
-    const dB2 = dOut;
-    const dH0 = dOut * W2[0] * actDerivFromOut(f.h0, f.z0);
-    const dH1 = dOut * W2[1] * actDerivFromOut(f.h1, f.z1);
-    const dW1 = [
-      [dH0 * x0, dH0 * x1],
-      [dH1 * x0, dH1 * x1],
-    ];
-    const dB1 = [dH0, dH1];
-    lastTrace = { ...f, y, err, loss, dOut, dW2, dB2, dH0, dH1, dW1, dB1 };
-  }
-}
-
-function applyTraceGrads(t) {
-  if (arch === "single") {
-    Ws[0] -= lr * t.dWs[0];
-    Ws[1] -= lr * t.dWs[1];
-    bs -= lr * t.dBs;
-  } else {
-    W2[0] -= lr * t.dW2[0];
-    W2[1] -= lr * t.dW2[1];
-    b2 -= lr * t.dB2;
-    W1[0][0] -= lr * t.dW1[0][0];
-    W1[0][1] -= lr * t.dW1[0][1];
-    W1[1][0] -= lr * t.dW1[1][0];
-    W1[1][1] -= lr * t.dW1[1][1];
-    b1[0] -= lr * t.dB1[0];
-    b1[1] -= lr * t.dB1[1];
-  }
-}
-
-function trainOneEpoch() {
-  const pts = DATASETS[dsKey].pts;
-  // Batch accumulate over 4 points for smooth boundary evolution
-  if (arch === "single") {
-    let g0 = 0, g1 = 0, gb = 0;
-    pts.forEach(pt => {
-      computeSingleTrace(pt);
-      g0 += lastTrace.dWs[0]; g1 += lastTrace.dWs[1]; gb += lastTrace.dBs;
-    });
-    Ws[0] -= lr * g0; Ws[1] -= lr * g1; bs -= lr * gb;
-  } else {
-    let gW2 = [0,0], gB2 = 0, gW1 = [[0,0],[0,0]], gB1 = [0,0];
-    pts.forEach(pt => {
-      computeSingleTrace(pt);
-      gW2[0] += lastTrace.dW2[0]; gW2[1] += lastTrace.dW2[1]; gB2 += lastTrace.dB2;
-      gW1[0][0] += lastTrace.dW1[0][0]; gW1[0][1] += lastTrace.dW1[0][1];
-      gW1[1][0] += lastTrace.dW1[1][0]; gW1[1][1] += lastTrace.dW1[1][1];
-      gB1[0] += lastTrace.dB1[0]; gB1[1] += lastTrace.dB1[1];
-    });
-    W2[0] -= lr * gW2[0]; W2[1] -= lr * gW2[1]; b2 -= lr * gB2;
-    W1[0][0] -= lr * gW1[0][0]; W1[0][1] -= lr * gW1[0][1];
-    W1[1][0] -= lr * gW1[1][0]; W1[1][1] -= lr * gW1[1][1];
-    b1[0] -= lr * gB1[0]; b1[1] -= lr * gB1[1];
-  }
-  epoch++;
-  computeSingleTrace(pts[sampleIdx]);
-  recordLoss();
-}
-
-function recordLoss() {
-  const pts = DATASETS[dsKey].pts;
-  const mean = pts.reduce((acc, [x0,x1,y]) => {
-    const f = forwardPoint(x0, x1);
-    return acc + 0.5 * (f.yHat - y) * (f.yHat - y);
-  }, 0) / pts.length;
-  lossHistory.push(mean);
-  if (lossHistory.length > 400) lossHistory.shift();
-}
-
-function drawNetwork() {
-  const svg = document.getElementById("netSvg");
-  const t = lastTrace;
-  const fmt = n => (n >= 0 ? "+" : "") + n.toFixed(2);
-  const wColor = w => w >= 0 ? "#58a6ff" : "#f85149";
-  const wWidth = w => Math.min(7, Math.max(1.5, Math.abs(w) * 1.6));
-  const glow = stage === 0 ? "#56d4dd" : stage === 2 ? "#ffa657" : null;
-
-  let html = "";
-  const drawEdge = (x1,y1,x2,y2,w,grad,lxOff=0,lyOff=0) => {
-    const col = stage === 2 ? "#ffa657" : (stage === 0 ? "#58a6ff" : wColor(w));
-    const sw = wWidth(w);
-    const mx = (x1+x2)/2 + lxOff, my = (y1+y2)/2 + lyOff;
-    html += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="${sw}" stroke-opacity="0.82" ${glow ? 'stroke-dasharray="6,4"' : ''}/>`;
-    const lbl = stage === 2 ? `dw=${fmt(grad)}` : `w=${fmt(w)}`;
-    html += `<rect x="${mx-28}" y="${my-9}" width="56" height="17" rx="4" fill="#0d1117" stroke="#30363d"/>`;
-    html += `<text x="${mx}" y="${my+3}" text-anchor="middle" fill="${stage===2 ? '#ffa657' : '#c9d1d9'}" font-size="10.5" font-family="monospace">${lbl}</text>`;
-  };
-
-  const drawNode = (cx,cy,title,val,sub,highlight) => {
-    html += `<circle cx="${cx}" cy="${cy}" r="26" fill="#161b22" stroke="${highlight || '#58a6ff'}" stroke-width="${highlight ? 3 : 2}"/>`;
-    html += `<text x="${cx}" y="${cy-6}" text-anchor="middle" fill="#8b949e" font-size="10">${title}</text>`;
-    html += `<text x="${cx}" y="${cy+11}" text-anchor="middle" fill="#e6edf3" font-size="12.5" font-weight="700" font-family="monospace">${val}</text>`;
-    if (sub) {
-      html += `<text x="${cx}" y="${cy+41}" text-anchor="middle" fill="#8b949e" font-size="10" font-family="monospace">${sub}</text>`;
-    }
-  };
-
-  if (arch === "single") {
-    drawEdge(95,90,420,150,Ws[0],t.dWs[0],-30,-12);
-    drawEdge(95,210,420,150,Ws[1],t.dWs[1],-30,14);
-    drawNode(95,90,"x₁",t.x0.toFixed(1),null,stage===0?"#56d4dd":null);
-    drawNode(95,210,"x₂",t.x1.toFixed(1),null,stage===0?"#56d4dd":null);
-    drawNode(420,150,"ŷ",t.yHat.toFixed(3),`b=${fmt(bs)}`,stage===1?"#f85149":(stage===2?"#ffa657":null));
-  } else {
-    drawEdge(85,85,265,85,W1[0][0],t.dW1[0][0],0,-14);
-    drawEdge(85,85,265,215,W1[1][0],t.dW1[1][0],-22,-18);
-    drawEdge(85,215,265,85,W1[0][1],t.dW1[0][1],-22,22);
-    drawEdge(85,215,265,215,W1[1][1],t.dW1[1][1],0,16);
-    drawEdge(265,85,445,150,W2[0],t.dW2[0],0,-14);
-    drawEdge(265,215,445,150,W2[1],t.dW2[1],0,16);
-
-    drawNode(85,85,"x₁",t.x0.toFixed(1),null,stage===0?"#56d4dd":null);
-    drawNode(85,215,"x₂",t.x1.toFixed(1),null,stage===0?"#56d4dd":null);
-    drawNode(265,85,"h₁",t.h0.toFixed(2),`b₁=${fmt(b1[0])}`,stage===0?"#7ee787":(stage===2?"#ffa657":null));
-    drawNode(265,215,"h₂",t.h1.toFixed(2),`b₂=${fmt(b1[1])}`,stage===0?"#7ee787":(stage===2?"#ffa657":null));
-    drawNode(445,150,"ŷ",t.yHat.toFixed(3),`b_o=${fmt(b2)}`,stage===1?"#f85149":(stage===2?"#ffa657":null));
-  }
-
-  // Target badge on right
-  html += `<text x="515" y="142" text-anchor="middle" fill="#8b949e" font-size="11">目标 y</text>`;
-  html += `<text x="515" y="164" text-anchor="middle" fill="#7ee787" font-size="18" font-weight="700" font-family="monospace">${t.y}</text>`;
-  html += `<text x="515" y="186" text-anchor="middle" fill="#ffa657" font-size="10.5" font-family="monospace">L=${t.loss.toFixed(3)}</text>`;
-
-  svg.innerHTML = html;
-}
-
-function drawBoundary() {
-  const c = document.getElementById("boundaryCanvas");
-  const ctx = c.getContext("2d");
-  const w = c.width, h = c.height;
-  const step = 6;
-  const minV = -0.25, maxV = 1.25;
-
-  for (let py = 0; py < h; py += step) {
-    for (let px = 0; px < w; px += step) {
-      const x0 = minV + (px / w) * (maxV - minV);
-      const x1 = maxV - (py / h) * (maxV - minV);
-      const p = forwardPoint(x0, x1).yHat;
-      const r = Math.round(248 * (1 - p) + 46 * p);
-      const g = Math.round(81 * (1 - p) + 160 * p);
-      const b = Math.round(73 * (1 - p) + 67 * p);
-      ctx.fillStyle = `rgba(${r},${g},${b},0.65)`;
-      ctx.fillRect(px, py, step, step);
-    }
-  }
-
-  DATASETS[dsKey].pts.forEach(([x0,x1,y], i) => {
-    const cx = ((x0 - minV) / (maxV - minV)) * w;
-    const cy = ((maxV - x1) / (maxV - minV)) * h;
-    ctx.beginPath();
-    ctx.arc(cx, cy, i === sampleIdx ? 12 : 9, 0, Math.PI * 2);
-    ctx.fillStyle = y === 1 ? "#2ea043" : "#f85149";
-    ctx.fill();
-    ctx.lineWidth = i === sampleIdx ? 3 : 2;
-    ctx.strokeStyle = i === sampleIdx ? "#e3b341" : "#ffffff";
-    ctx.stroke();
-    ctx.fillStyle = "#fff";
-    ctx.font = "bold 11px monospace";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(String(y), cx, cy);
-  });
-}
-
-function drawLossCurve() {
-  const c = document.getElementById("lossCanvas");
-  const ctx = c.getContext("2d");
-  const w = c.width, h = c.height;
-  ctx.clearRect(0, 0, w, h);
-
-  ctx.strokeStyle = "#30363d";
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(0, h - 18); ctx.lineTo(w, h - 18);
-  ctx.stroke();
-
-  if (lossHistory.length < 2) return;
-  const maxL = Math.max(0.25, ...lossHistory);
-  ctx.strokeStyle = "#ffa657";
-  ctx.lineWidth = 2.2;
-  ctx.beginPath();
-  lossHistory.forEach((v, i) => {
-    const x = (i / (lossHistory.length - 1)) * (w - 16) + 8;
-    const y = (h - 22) - (v / maxL) * (h - 32);
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  });
-  ctx.stroke();
-
-  ctx.fillStyle = "#8b949e";
-  ctx.font = "11px monospace";
-  ctx.fillText(`最新 Loss: ${lossHistory[lossHistory.length-1].toFixed(4)}`, 10, 14);
-}
-
-function renderAll() {
-  [0,1,2,3].forEach(i => document.getElementById("st"+i).classList.toggle("on", i === stage));
-  const t = lastTrace;
-  document.getElementById("sampleBadge").textContent =
-    `当前单步样本：(${t.x0}, ${t.x1}) → 目标 y = ${t.y}`;
-  document.getElementById("epochVal").textContent = String(epoch);
-  document.getElementById("lossVal").textContent = lossHistory[lossHistory.length-1].toFixed(4);
-
-  const msgs = [
-    `<b>阶段 1（前向传播）：</b>输入 (${t.x0}, ${t.x1}) 乘权重过激活函数，算出当前预测 <code>ŷ = ${t.yHat.toFixed(3)}</code>。`,
-    `<b>阶段 2（计算损失）：</b>预测 <code>${t.yHat.toFixed(3)}</code> 与真实答案 <code>${t.y}</code> 误差为 <code>${(t.yHat-t.y).toFixed(3)}</code>，当前单点损失 <code>L = ${t.loss.toFixed(4)}</code>。`,
-    `<b>阶段 3（反向传播）：</b>误差按链式法则倒流到每条连线（橙色线显示该权重的梯度 <code>dw</code>）。梯度越大，待会儿改动越猛。`,
-    `<b>阶段 4（更新权重）：</b>所有权重按 <code>w ← w − η·dw</code>（η=${lr.toFixed(2)}）更新了一小步，决策边界微微移动！`,
-  ];
-  document.getElementById("stageExplain").innerHTML = msgs[stage];
-
-  drawNetwork();
-  drawBoundary();
-  drawLossCurve();
-}
-
-function stopAuto() {
-  running = false;
-  if (timer) { clearInterval(timer); timer = null; }
-  document.getElementById("playBtn").textContent = "▶ 自动训练";
-}
-
-document.getElementById("playBtn").addEventListener("click", () => {
-  if (running) { stopAuto(); return; }
-  running = true;
-  document.getElementById("playBtn").textContent = "⏸ 暂停";
-  timer = setInterval(() => {
-    for (let i = 0; i < 4; i++) trainOneEpoch();
-    stage = 0;
-    renderAll();
-  }, 55);
-});
-
-document.getElementById("stepStageBtn").addEventListener("click", () => {
-  stopAuto();
-  stage = (stage + 1) % 4;
-  if (stage === 0) {
-    sampleIdx = (sampleIdx + 1) % 4;
-    computeSingleTrace(DATASETS[dsKey].pts[sampleIdx]);
-  } else if (stage === 3) {
-    applyTraceGrads(lastTrace);
-    epoch++;
-    recordLoss();
-    computeSingleTrace(DATASETS[dsKey].pts[sampleIdx]);
-  }
-  renderAll();
-});
-
-document.getElementById("run100Btn").addEventListener("click", () => {
-  stopAuto();
-  for (let i = 0; i < 100; i++) trainOneEpoch();
-  renderAll();
-});
-
-document.getElementById("resetBtn").addEventListener("click", resetWeights);
-
-document.getElementById("modeMlpBtn").addEventListener("click", () => {
-  arch = "mlp";
-  document.getElementById("modeMlpBtn").classList.add("active");
-  document.getElementById("modeSingleBtn").classList.remove("active");
-  resetWeights();
-});
-document.getElementById("modeSingleBtn").addEventListener("click", () => {
-  arch = "single";
-  document.getElementById("modeSingleBtn").classList.add("active");
-  document.getElementById("modeMlpBtn").classList.remove("active");
-  resetWeights();
-});
-
-document.getElementById("lrSlider").addEventListener("input", e => {
-  lr = parseFloat(e.target.value);
-  document.getElementById("lrVal").textContent = lr.toFixed(2);
-});
-
-document.querySelectorAll("[data-ds]").forEach(btn => {
-  btn.addEventListener("click", () => {
-    dsKey = btn.dataset.ds;
-    document.querySelectorAll("[data-ds]").forEach(b => b.classList.toggle("active", b === btn));
-    document.getElementById("dsVal").textContent = DATASETS[dsKey].name;
-    resetWeights();
-  });
-});
-
-document.querySelectorAll("[data-act]").forEach(btn => {
-  btn.addEventListener("click", () => {
-    actName = btn.dataset.act;
-    document.querySelectorAll("[data-act]").forEach(b => b.classList.toggle("active", b === btn));
-    document.getElementById("actVal").textContent = btn.textContent;
-    resetWeights();
-  });
-});
-
-document.getElementById("quizBtn").addEventListener("click", () => {
-  document.getElementById("quizAns").classList.toggle("show");
-});
-
-resetWeights();
-</script>
+<script src="../assets/gl3d.js"></script>
 <script src="../assets/shell.js"></script>
+<script>
+const PTS = [[0,0,0],[0,1,1],[1,0,1],[1,1,0]];
+let arch = "mlp", lr = 0.65, epoch = 0, stage = 0, running = false, timer = null;
+let W1, b1, W2, b2, Ws, bs, trace;
+const sig = x => 1 / (1 + Math.exp(-Math.max(-20, Math.min(20, x))));
+const rw = () => (Math.random() * 2 - 1) * 1.6;
+
+function fwd(x0, x1) {
+  if (arch === "single") {
+    const z = Ws[0]*x0 + Ws[1]*x1 + bs; return { x0, x1, y: sig(z) };
+  }
+  const h0 = Math.tanh(W1[0][0]*x0 + W1[0][1]*x1 + b1[0]);
+  const h1 = Math.tanh(W1[1][0]*x0 + W1[1][1]*x1 + b1[1]);
+  return { x0, x1, h0, h1, y: sig(W2[0]*h0 + W2[1]*h1 + b2) };
+}
+function trainEp() {
+  if (arch === "single") {
+    let g0=0,g1=0,gb=0;
+    PTS.forEach(([x0,x1,t]) => { const f=fwd(x0,x1), d=(f.y-t)*f.y*(1-f.y); g0+=d*x0; g1+=d*x1; gb+=d; });
+    Ws[0]-=lr*g0; Ws[1]-=lr*g1; bs-=lr*gb;
+  } else {
+    let gW2=[0,0],gB2=0,gW1=[[0,0],[0,0]],gB1=[0,0];
+    PTS.forEach(([x0,x1,t]) => {
+      const f=fwd(x0,x1), dO=(f.y-t)*f.y*(1-f.y);
+      gW2[0]+=dO*f.h0; gW2[1]+=dO*f.h1; gB2+=dO;
+      const d0=dO*W2[0]*(1-f.h0*f.h0), d1=dO*W2[1]*(1-f.h1*f.h1);
+      gW1[0][0]+=d0*x0; gW1[0][1]+=d0*x1; gW1[1][0]+=d1*x0; gW1[1][1]+=d1*x1;
+      gB1[0]+=d0; gB1[1]+=d1;
+    });
+    W2[0]-=lr*gW2[0]; W2[1]-=lr*gW2[1]; b2-=lr*gB2;
+    W1[0][0]-=lr*gW1[0][0]; W1[0][1]-=lr*gW1[0][1]; W1[1][0]-=lr*gW1[1][0]; W1[1][1]-=lr*gW1[1][1];
+    b1[0]-=lr*gB1[0]; b1[1]-=lr*gB1[1];
+  }
+  epoch++; trace = fwd(0, 1); updateHUD();
+}
+function reset() {
+  if (timer) { clearInterval(timer); timer = null; running = false; document.getElementById("playBtn").textContent = "▶ 自动训练"; }
+  W1=[[rw(),rw()],[rw(),rw()]]; b1=[rw()*0.3,rw()*0.3]; W2=[rw(),rw()]; b2=rw()*0.3;
+  Ws=[rw(),rw()]; bs=rw()*0.3; epoch = 0; trace = fwd(0, 1); updateHUD();
+}
+function updateHUD() {
+  const mean = PTS.reduce((a,[x0,x1,t]) => a + 0.5*(fwd(x0,x1).y - t)**2, 0) / 4;
+  document.getElementById("epV").textContent = epoch;
+  document.getElementById("lsV").textContent = mean.toFixed(4);
+  document.getElementById("stV").textContent = ["1. 前向传播","2. 计算损失","3. 反向梯度","4. 权重更新"][stage];
+}
+
+createGL3DStage(document.getElementById("stageMount"), {
+  yaw: -0.35, pitch: 0.42, dist: 590, height: "clamp(380px,54vh,520px)",
+  onFrame(g, t) {
+    g.grid(320, 180, 45, -80);
+    // Left side: 3D Neural Network nodes & animated weight lines
+    const X_IN=-240, X_H=-135, X_O=-35;
+    const edge = (x1,y1,x2,y2,w) => {
+      const col = stage === 2 ? [1,0.65,0.25] : (w >= 0 ? [0.34,0.65,1] : [0.97,0.32,0.29]);
+      g.line(x1,y1,0, x2,y2,0, col[0],col[1],col[2], Math.min(1, 0.35 + Math.abs(w)*0.25));
+      // travelling pulse cube
+      const u = (stage === 2 ? (1 - (t*0.9)%1) : ((t*0.9)%1));
+      g.box(x1+(x2-x1)*u, y1+(y2-y1)*u, 0, 5, 5, 5, stage===2?1:0.35, stage===2?0.7:0.9, 1, 0.9);
+    };
+    if (arch === "mlp") {
+      edge(X_IN,50, X_H,55, W1[0][0]); edge(X_IN,50, X_H,-55, W1[1][0]);
+      edge(X_IN,-50, X_H,55, W1[0][1]); edge(X_IN,-50, X_H,-55, W1[1][1]);
+      edge(X_H,55, X_O,0, W2[0]); edge(X_H,-55, X_O,0, W2[1]);
+      g.box(X_H, 55, 0, 26, 26, 26, 0.49, 0.91, 0.53, 0.95);
+      g.box(X_H, -55, 0, 26, 26, 26, 0.49, 0.91, 0.53, 0.95);
+      g.label("h₁", X_H, 82, 0, "#7ee787"); g.label("h₂", X_H, -86, 0, "#7ee787");
+    } else {
+      edge(X_IN,50, X_O,0, Ws[0]); edge(X_IN,-50, X_O,0, Ws[1]);
+    }
+    g.box(X_IN, 50, 0, 26, 26, 26, 0.34, 0.65, 1.0, 0.95);
+    g.box(X_IN, -50, 0, 26, 26, 26, 0.34, 0.65, 1.0, 0.95);
+    g.box(X_O, 0, 0, 30, 30, 30, 1.0, 0.65, 0.34, 0.98);
+    g.label("x₁", X_IN, 78, 0, "#79c0ff"); g.label("x₂", X_IN, -82, 0, "#79c0ff");
+    g.label("ŷ 输出", X_O, 34, 0, "#ffa657");
+    g.label("3D 神经网络", X_H, -118, 0, "#e6edf3", arch==="mlp"?"2→2→1 双层":"2→1 单层");
+
+    // Right side: Live 3D XOR Decision Surface terrain!
+    const SX = 165, sz = 180, N = 16;
+    const hVal = (i, j) => {
+      const p = fwd(i / N, j / N).y;
+      return -55 + p * 120;
+    };
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+      const x0 = SX - sz/2 + (i/N)*sz, x1 = SX - sz/2 + ((i+1)/N)*sz;
+      const z0 = -sz/2 + (j/N)*sz, z1 = -sz/2 + ((j+1)/N)*sz;
+      const y00 = hVal(i,j), y10 = hVal(i+1,j), y11 = hVal(i+1,j+1), y01 = hVal(i,j+1);
+      const p = (fwd((i+0.5)/N, (j+0.5)/N).y);
+      const r = 0.96*(1-p) + 0.18*p, gr = 0.28*(1-p) + 0.85*p, b = 0.30*(1-p) + 0.42*p;
+      g.quad(x0,y00,z0, x1,y10,z0, x1,y11,z1, x0,y01,z1, r, gr, b, 0.85);
+    }
+    // Data point pillars
+    PTS.forEach(([x0, x1, tVal]) => {
+      const px = SX - sz/2 + x0*sz, pz = -sz/2 + x1*sz;
+      const py = -55 + tVal * 120;
+      g.box(px, py, pz, 14, 14, 14, tVal?0.3:1.0, tVal?0.95:0.3, tVal?0.4:0.3, 1);
+      g.line(px, -60, pz, px, py, pz, 1, 1, 1, 0.4);
+    });
+    g.label("3D XOR 决策地形", SX, 95, 0, "#e3b341", arch==="mlp"?"MLP 能把平面掰弯!":"单层永远是死直线!");
+  }
+});
+
+document.getElementById("playBtn").onclick = () => {
+  if (running) { running=false; clearInterval(timer); timer=null; document.getElementById("playBtn").textContent="▶ 自动训练"; return; }
+  running=true; document.getElementById("playBtn").textContent="⏸ 暂停";
+  timer = setInterval(() => { for(let i=0;i<6;i++) trainEp(); }, 45);
+};
+document.getElementById("stepBtn").onclick = () => { stage=(stage+1)%4; if(stage===3) trainEp(); updateHUD(); };
+document.getElementById("run100Btn").onclick = () => { for(let i=0;i<100;i++) trainEp(); };
+document.getElementById("resetBtn").onclick = reset;
+document.getElementById("mMlp").onclick = () => { arch="mlp"; document.getElementById("mMlp").classList.add("active"); document.getElementById("mSingle").classList.remove("active"); reset(); };
+document.getElementById("mSingle").onclick = () => { arch="single"; document.getElementById("mSingle").classList.add("active"); document.getElementById("mMlp").classList.remove("active"); reset(); };
+reset();
+</script>
 </body>
 </html>

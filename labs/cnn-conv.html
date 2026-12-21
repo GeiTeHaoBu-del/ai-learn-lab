@@ -3,36 +3,27 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>A2 · CNN 卷积核滑窗与特征提取</title>
+<title>A2 · 3D WebGL CNN 卷积核滑窗</title>
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
-<nav class="site-nav">
-  <div class="nav-inner">
-    <a class="brand" href="../index.html"><span class="brand-dot"></span>AI 学习工作台</a>
-    <div class="nav-links">
-      <a href="../index.html">首页</a>
-      <a href="../depth-axis.html">概念深度轴</a>
-      <a href="../timeline.html">技术时间轴</a>
-      <a class="active" href="cnn-conv.html">A2 卷积核</a>
-    </div>
-  </div>
-</nav>
-
-<main class="wrap">
-  <section class="hero">
-    <div class="btn-row" style="margin-bottom:6px">
-      <span class="badge info">A2 · 神经网络核心</span>
+<nav class="site-nav"></nav>
+<main class="wrap" style="max-width:1360px">
+  <section class="hero" style="padding:14px 18px;margin-bottom:10px">
+    <div class="btn-row" style="margin-bottom:4px">
+      <span class="badge info">3D WebGL 立体卷积 · A2</span>
       <span class="badge">对应概念：c37 / c38</span>
     </div>
-    <h1>CNN 卷积核滑窗与局部感受野</h1>
-    <p>亲眼看 <code>3×3</code> 卷积核怎么在 <code>5×5</code> 图像上逐格滑窗、做点积乘加，提取出「竖边缘」或「横边缘」特征图！</p>
+    <h1 style="margin:4px 0 2px;font-size:1.3rem">3D CNN 卷积核滑窗：感受野 → 权重共享 → 立体特征图</h1>
+    <p style="font-size:.86rem">悬浮的 <b>金色 3×3 卷积核</b> 在 <b>5×5 输入体素板</b> 上逐格滑行，发射投影光束，把乘加点积实时抬升成右侧 <b>3×3 特征图柱阵</b>（绿正 / 红负）！</p>
   </section>
 
-  <div class="panel" style="margin-bottom:14px">
-    <div class="btn-row" style="justify-content:space-between">
+  <div id="stageMount"></div>
+
+  <div class="panel" style="margin-top:12px">
+    <div class="btn-row" style="justify-content:space-between;margin-bottom:8px">
       <div class="btn-row">
-        <button class="btn primary sm" id="playBtn">▶ 自动滑窗</button>
+        <button class="btn primary sm" id="playBtn">⏸ 暂停滑窗</button>
         <button class="btn sm" id="stepBtn">⏭ 下一格</button>
       </div>
       <div class="btn-row">
@@ -41,30 +32,17 @@
         <button class="btn sm" data-k="sharpen">锐化核</button>
       </div>
     </div>
-  </div>
-
-  <div class="panel">
-    <svg id="convSvg" class="diagram" viewBox="0 0 780 280"></svg>
-    <div id="convCalc" style="margin-top:10px;padding:10px;border-radius:8px;background:var(--card2);border:1px solid var(--line);font-size:.84rem;font-family:monospace"></div>
-  </div>
-
-  <div class="explain-grid">
-    <div class="panel">
-      <h3 style="margin:0 0 6px;font-size:.98rem">1 分钟看懂</h3>
-      <p style="margin:0;font-size:.85rem;color:var(--muted)">
-        • <b>权值共享</b>：整张大图只用同一个 3×3 卷积核（仅 9 个参数）到处滑窗，比全连接少了几万倍参数。<br>
-        • <b>平移不变性</b>：竖边无论出现在图像左边还是右边，都会被同一组权重高响应点亮。
-      </p>
-    </div>
+    <div id="convCalc" style="padding:9px 11px;border-radius:8px;background:#0b0f14;border:1px solid var(--line);font-size:.85rem;font-family:ui-monospace,Consolas,monospace;color:#7ee787"></div>
   </div>
 
   <footer>
-    <a href="activations.html">← 上一个：A1 激活函数</a> · <a href="optimizers.html">下一个：A3 优化器峡谷赛跑 →</a>
+    <a href="activations.html">← 上一个：A1 3D 激活函数</a> · <a href="cnn-pipeline.html">下一个：NN1 3D CNN 全链路大屏 →</a>
   </footer>
 </main>
 
+<script src="../assets/gl3d.js"></script>
+<script src="../assets/shell.js"></script>
 <script>
-// 5x5 image with a bright vertical bar on left and horizontal bar on bottom
 const IMG = [
   [0, 1, 1, 0, 0],
   [0, 1, 1, 0, 0],
@@ -77,86 +55,99 @@ const KERNELS = {
   horiz:   [[-1,-1,-1], [ 0, 0, 0], [ 1, 1, 1]],
   sharpen: [[ 0,-1, 0], [-1, 5,-1], [ 0,-1, 0]],
 };
-let kKey = "vert";
-let pos = 0; // 0..8 for 3x3 output
-let timer = null;
+let kKey = "vert", pos = 0, playing = true, acc = 0;
 
-function render() {
+function convAt(rr, cc) {
   const K = KERNELS[kKey];
-  const r0 = Math.floor(pos / 3), c0 = pos % 3;
-  const svg = document.getElementById("convSvg");
-  const cs = 42;
-  let html = "";
-
-  // Input 5x5
-  html += `<text x="135" y="28" text-anchor="middle" fill="#79c0ff" font-size="12.5" font-weight="700">输入图像 (5×5)</text>`;
-  for (let r = 0; r < 5; r++) {
-    for (let c = 0; c < 5; c++) {
-      const inWin = r >= r0 && r < r0+3 && c >= c0 && c < c0+3;
-      const v = IMG[r][c];
-      html += `<rect x="${30+c*cs}" y="${42+r*cs}" width="${cs-2}" height="${cs-2}" rx="4" fill="${v?'rgba(88,166,255,0.45)':'#161b22'}" stroke="${inWin?'#e3b341':'#30363d'}" stroke-width="${inWin?2.4:1}"/>`;
-      html += `<text x="${30+c*cs+cs/2-1}" y="${42+r*cs+25}" text-anchor="middle" fill="#e6edf3" font-size="13" font-family="monospace">${v}</text>`;
-    }
+  let s = 0, terms = [];
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+    const iv = IMG[rr + i][cc + j], kv = K[i][j];
+    s += iv * kv;
+    if (iv !== 0) terms.push(`${iv}×(${kv})`);
   }
-
-  // Kernel 3x3
-  html += `<text x="275" y="152" text-anchor="middle" fill="#e6edf3" font-size="22" font-weight="700">∗</text>`;
-  html += `<text x="380" y="60" text-anchor="middle" fill="#ffa657" font-size="12.5" font-weight="700">卷积核 (3×3，共享权重)</text>`;
-  for (let r = 0; r < 3; r++) {
-    for (let c = 0; c < 3; c++) {
-      const v = K[r][c];
-      html += `<rect x="${318+c*cs}" y="${78+r*cs}" width="${cs-2}" height="${cs-2}" rx="4" fill="rgba(255,166,87,0.16)" stroke="#ffa657" stroke-width="1.5"/>`;
-      html += `<text x="${318+c*cs+cs/2-1}" y="${78+r*cs+25}" text-anchor="middle" fill="#ffa657" font-size="13" font-weight="700" font-family="monospace">${v}</text>`;
-    }
-  }
-
-  // Output 3x3
-  html += `<text x="498" y="152" text-anchor="middle" fill="#e6edf3" font-size="22" font-weight="700">=</text>`;
-  html += `<text x="615" y="60" text-anchor="middle" fill="#7ee787" font-size="12.5" font-weight="700">特征图 Feature Map (3×3)</text>`;
-  let curTerms = [];
-  let curSum = 0;
-  for (let rr = 0; rr < 3; rr++) {
-    for (let cc = 0; cc < 3; cc++) {
-      let s = 0;
-      for (let i = 0; i < 3; i++) {
-        for (let j = 0; j < 3; j++) {
-          const p = IMG[rr+i][cc+j] * K[i][j];
-          s += p;
-          if (rr === r0 && cc === c0 && IMG[rr+i][cc+j] !== 0) {
-            curTerms.push(`${IMG[rr+i][cc+j]}×(${K[i][j]})`);
-          }
-        }
-      }
-      if (rr === r0 && cc === c0) curSum = s;
-      const isCur = rr === r0 && cc === c0;
-      const idx = rr*3 + cc;
-      const alpha = idx <= pos ? Math.min(0.65, Math.abs(s) / 4 + 0.1) : 0.05;
-      const col = s >= 0 ? `rgba(126,231,135,${alpha})` : `rgba(248,81,73,${alpha})`;
-      html += `<rect x="${552+cc*cs}" y="${78+rr*cs}" width="${cs-2}" height="${cs-2}" rx="4" fill="${col}" stroke="${isCur?'#e3b341':'#30363d'}" stroke-width="${isCur?2.6:1}"/>`;
-      html += `<text x="${552+cc*cs+cs/2-1}" y="${78+rr*cs+25}" text-anchor="middle" fill="${idx<=pos?'#e6edf3':'#484f58'}" font-size="13" font-weight="700" font-family="monospace">${idx<=pos ? s : '?'}</text>`;
-    }
-  }
-
-  svg.innerHTML = html;
-  document.getElementById("convCalc").textContent =
-    `当前窗口 (${r0}, ${c0}) 非零项点积：${curTerms.join(" + ") || "0"} = ${curSum}`;
+  return { s, terms };
 }
 
-document.getElementById("stepBtn").addEventListener("click", () => { pos = (pos + 1) % 9; render(); });
-document.getElementById("playBtn").addEventListener("click", () => {
-  if (timer) { clearInterval(timer); timer = null; document.getElementById("playBtn").textContent = "▶ 自动滑窗"; return; }
-  document.getElementById("playBtn").textContent = "⏸ 暂停";
-  timer = setInterval(() => { pos = (pos + 1) % 9; render(); }, 650);
+function updateText() {
+  const r0 = Math.floor(pos / 3), c0 = pos % 3;
+  const { s, terms } = convAt(r0, c0);
+  document.getElementById("convCalc").textContent =
+    `当前窗口 (${r0},${c0}) 非零点积：${terms.join(" + ") || "0"} = ${s}`;
+}
+
+createGL3DStage(document.getElementById("stageMount"), {
+  yaw: -0.46, pitch: 0.42, dist: 540, height: "clamp(380px,54vh,520px)",
+  onFrame(g, t, dt) {
+    if (playing) {
+      acc += dt;
+      if (acc >= 0.95) { acc = 0; pos = (pos + 1) % 9; updateText(); }
+    }
+    const r0 = Math.floor(pos / 3), c0 = pos % 3;
+    const K = KERNELS[kKey];
+    g.grid(230, 160, 40, -90, [0.22, 0.4, 0.68], 0.22);
+
+    const cs = 32, X_IN = -125, X_OUT = 125;
+    // Input 5x5 slab (standing upright or flat horizontal? Flat horizontal with lifted kernel is ultra readable in 3D!)
+    for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) {
+      const v = IMG[r][c];
+      const inW = r >= r0 && r < r0 + 3 && c >= c0 && c < c0 + 3;
+      const x = X_IN + (c - 2) * cs;
+      const z = (r - 2) * cs;
+      const h = v ? 24 : 7;
+      g.box(x, -75 + h / 2, z, cs - 4, h, cs - 4, inW ? 0.95 : v ? 0.28 : 0.14, inW ? 0.78 : v ? 0.62 : 0.2, inW ? 0.24 : v ? 1.0 : 0.3, v ? 0.95 : 0.65);
+    }
+
+    // Floating 3x3 amber kernel slab hovering above active receptive field
+    const kxC = X_IN + (c0 + 1 - 2) * cs;
+    const kzC = (r0 + 1 - 2) * cs;
+    const ky = 22 + Math.sin(t * 4) * 3;
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+      const kv = K[i][j];
+      const x = kxC + (j - 1) * cs, z = kzC + (i - 1) * cs;
+      g.box(x, ky, z, cs - 6, 12, cs - 6, kv > 0 ? 0.28 : kv < 0 ? 0.98 : 0.3, kv > 0 ? 0.88 : kv < 0 ? 0.32 : 0.34, kv > 0 ? 0.45 : kv < 0 ? 0.28 : 0.42, 0.78);
+      g.line(x, ky - 7, z, x, -48, z, 0.98, 0.82, 0.25, 0.55);
+      g.label(String(kv), x, ky + 18, z, "#e6edf3");
+    }
+
+    // Output 3x3 Feature Map slab
+    const oxCur = X_OUT + (c0 - 1) * 42;
+    const ozCur = (r0 - 1) * 42;
+    const { s: curS } = convAt(r0, c0);
+    for (let rr = 0; rr < 3; rr++) for (let cc = 0; cc < 3; cc++) {
+      const { s } = convAt(rr, cc);
+      const idx = rr * 3 + cc;
+      const done = idx <= pos;
+      const isCur = rr === r0 && cc === c0;
+      const x = X_OUT + (cc - 1) * 42, z = (rr - 1) * 42;
+      const h = done ? Math.max(8, Math.abs(s) * 20 + 8) : 6;
+      const posC = s >= 0;
+      g.box(x, -75 + h / 2, z, 34, h, 34,
+        !done ? 0.14 : isCur ? 1.0 : posC ? 0.22 : 0.98,
+        !done ? 0.18 : isCur ? 0.88 : posC ? 0.9 : 0.28,
+        !done ? 0.26 : isCur ? 0.26 : posC ? 0.46 : 0.28,
+        done ? 0.92 : 0.35);
+      g.label(done ? String(s) : "?", x, -75 + h + 18, z, isCur ? "#e3b341" : "#e6edf3");
+    }
+
+    // Sweeping rays from kernel center to active output pillar
+    g.line(kxC, ky, kzC, oxCur, -75 + Math.abs(curS)*20 + 18, ozCur, 0.98, 0.85, 0.28, 0.9);
+    g.label("输入图像 5×5", X_IN, -75, 108, "#79c0ff");
+    g.label("悬浮 3×3 卷积核 (共享权重)", kxC, ky + 48, kzC, "#ffa657");
+    g.label("输出特征图 3×3", X_OUT, -75, 92, "#7ee787", "绿柱=正响应  红柱=负响应");
+  }
 });
-document.querySelectorAll("[data-k]").forEach(b => {
-  b.addEventListener("click", () => {
-    kKey = b.dataset.k;
-    document.querySelectorAll("[data-k]").forEach(x => x.classList.toggle("active", x === b));
-    pos = 0; render();
-  });
+
+document.getElementById("stepBtn").onclick = () => { pos = (pos + 1) % 9; updateText(); };
+document.getElementById("playBtn").onclick = () => {
+  playing = !playing;
+  document.getElementById("playBtn").textContent = playing ? "⏸ 暂停滑窗" : "▶ 自动滑窗";
+};
+document.querySelectorAll("[data-k]").forEach(b => b.onclick = () => {
+  kKey = b.dataset.k;
+  document.querySelectorAll("[data-k]").forEach(x => x.classList.toggle("active", x === b));
+  pos = 0; updateText();
 });
-render();
+updateText();
 </script>
-<script src="../assets/shell.js"></script>
 </body>
 </html>

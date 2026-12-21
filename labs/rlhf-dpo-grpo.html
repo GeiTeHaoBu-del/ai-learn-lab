@@ -3,141 +3,113 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>A11 · RLHF / DPO / GRPO 真数学计算与显存沙盘</title>
+<title>A11 · 3D WebGL RLHF / DPO / GRPO 对齐数学沙盘</title>
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
 <nav class="site-nav"></nav>
-<main class="wrap">
-  <section class="hero">
-    <div class="btn-row" style="margin-bottom:6px">
-      <span class="badge s1">真计算重做 · A11</span>
+<main class="wrap" style="max-width:1360px">
+  <section class="hero" style="padding:14px 18px;margin-bottom:10px">
+    <div class="btn-row" style="margin-bottom:4px">
+      <span class="badge s1">3D WebGL 真公式 · A11</span>
       <span class="badge">对应概念：c76 / c77 / c78 / c80</span>
     </div>
-    <h1>RLHF / DPO / GRPO 真数学计算与显存沙盘</h1>
-    <p>真算三代对齐算法的核心数学：① <b>GRPO 组内相对优势</b> `(r_i − μ) / σ`；② <b>DPO 隐式奖励与 KL β 曲线</b>；③ <b>不同参数规模 (7B–70B) 的训练显存拆解</b>！</p>
+    <h1 style="margin:4px 0 2px;font-size:1.3rem">3D RLHF / DPO / GRPO 显存高塔、组内相对优势与 β 曲线</h1>
+    <p style="font-size:.86rem">左排：<b>训练显存 4 座高塔</b>（PPO 4 模型 vs GRPO/DPO vs QLoRA）；中区：<b>GRPO 组内优势 (r−μ)/σ</b>（绿升鼓励 / 红降压低）；后墙：<b>DPO 损失随 β 弯曲墙面</b>！</p>
   </section>
 
-  <div class="lab-grid">
-    <div class="panel">
-      <h3 style="margin:0 0 8px;color:#7ee787;font-size:1rem">1. GRPO 组内相对优势计算器</h3>
-      <p style="font-size:.82rem;color:var(--muted);margin:0 0 8px">输入同一题采样 G=6 条回答的规则验证得分（逗号分隔，0/1 或连续分）：</p>
-      <input id="grpoInput" class="drawer-search" value="1, 1, 0, 0, 0, 0" style="margin-bottom:10px;font-family:monospace">
-      <div class="btn-row" style="margin-bottom:10px">
-        <button class="btn sm" onclick="document.getElementById('grpoInput').value='1,1,0,0,0,0';calcGRPO()">典型 2 对 4 错</button>
-        <button class="btn sm" onclick="document.getElementById('grpoInput').value='1,1,1,1,1,1';calcGRPO()">全对 (零梯度!)</button>
-        <button class="btn sm" onclick="document.getElementById('grpoInput').value='0.2,0.5,0.9,0.8,0.1,0.5';calcGRPO()">连续分</button>
-      </div>
-      <div id="grpoOut" style="font-family:ui-monospace,Consolas,monospace;font-size:.8rem;background:#0b0f14;padding:10px;border-radius:8px;border:1px solid var(--line)"></div>
-    </div>
+  <div id="stageMount"></div>
 
-    <div class="panel">
-      <h3 style="margin:0 0 8px;color:#58a6ff;font-size:1rem">2. DPO 损失 & 梯度（随 KL 温度 β 变化）</h3>
-      <div class="ctrl-group">
-        <div class="ctrl-label"><span>KL 约束系数 β</span><b id="betaVal">0.10</b></div>
-        <input type="range" id="betaSlider" min="0.02" max="0.50" step="0.02" value="0.10">
-      </div>
-      <canvas id="dpoCanvas"></canvas>
-      <p style="font-size:.78rem;color:var(--muted);margin:6px 0 0">公式：<code>L_DPO = −log σ(β · (Δlogπ_w − Δlogπ_l))</code>。β 越大越保守防偏离 Reference。</p>
+  <div class="panel" style="margin-top:12px">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:10px">
+      <div class="ctrl-group" style="margin:0"><div class="ctrl-label"><span>模型规模 N (B)</span><b id="sizeVal">7B</b></div><input type="range" id="sizeSlider" min="1" max="70" value="7"></div>
+      <div class="ctrl-group" style="margin:0"><div class="ctrl-label"><span>DPO KL 约束系数 β</span><b id="betaVal">0.10</b></div><input type="range" id="betaSlider" min="0.02" max="0.50" step="0.02" value="0.10"></div>
     </div>
-  </div>
-
-  <div class="panel" style="margin-top:14px">
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px">
-      <h3 style="margin:0;font-size:1rem">3. 训练显存构成拆解（BF16 权重 + 梯度 + AdamW FP32 状态 + 参考模型）</h3>
-      <div class="ctrl-group" style="margin:0;min-width:180px">
-        <div class="ctrl-label"><span>模型规模 N</span><b id="sizeVal">7B</b></div>
-        <input type="range" id="sizeSlider" min="1" max="70" step="1" value="7">
-      </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+      <span style="font-size:.82rem;color:var(--muted)">GRPO 得分：</span>
+      <input id="grpoInput" class="search" value="1, 1, 0, 0, 0, 0" style="width:210px;font-family:monospace">
+      <button class="btn sm" onclick="setG('1,1,0,0,0,0')">2 对 4 错</button>
+      <button class="btn sm" onclick="setG('1,1,1,1,1,1')">全对 (零梯度!)</button>
+      <button class="btn sm" onclick="setG('0.2,0.5,0.9,0.8,0.1,0.5')">连续分</button>
     </div>
-    <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
-      <div class="kpi mse"><div class="k-lbl">RLHF + PPO (4 模型)</div><div class="k-val" id="memPPO">224 GB</div></div>
-      <div class="kpi"><div class="k-lbl">GRPO (省 Critic, 2 模型)</div><div class="k-val" style="color:#58a6ff" id="memGRPO">126 GB</div></div>
-      <div class="kpi ce"><div class="k-lbl">DPO (免 RM/Critic, 2 模型)</div><div class="k-val" id="memDPO">126 GB</div></div>
-      <div class="kpi ce"><div class="k-lbl">QLoRA + DPO (4-bit 底座)</div><div class="k-val" id="memQL">10.5 GB</div></div>
-    </div>
-  </div>
-
-  <div class="code-panel">
-    <div class="code-head"><span>对应核心代码（GRPO 优势 & DPO Loss）</span><span>PyTorch</span></div>
-    <pre># GRPO 组内相对优势（省掉 Critic 网络）
-advantages = (rewards - rewards.mean()) / (rewards.std() + 1e-6)
-
-# DPO 直接偏好损失（省掉 Reward Model）
-pi_logratios = pi_logp_chosen - pi_logp_rejected
-ref_logratios = ref_logp_chosen - ref_logp_rejected
-loss_dpo = -F.logsigmoid(beta * (pi_logratios - ref_logratios)).mean()</pre>
+    <div id="grpoMsg" style="font-family:monospace;font-size:.82rem;color:#7ee787"></div>
   </div>
 
   <footer>
-    <a href="diffusion.html">← 上一个：A10 扩散模型</a> · <a href="agent-rag.html">下一个：A12 真 RAG 实验室 →</a>
+    <a href="diffusion.html">← 上一个：A10 3D 扩散模型</a> · <a href="agent-rag.html">下一个：A12 3D 真 RAG →</a>
   </footer>
 </main>
 
+<script src="../assets/gl3d.js"></script>
 <script src="../assets/shell.js"></script>
 <script>
-function calcGRPO() {
-  const nums = document.getElementById("grpoInput").value.split(/[,，\s]+/).map(Number).filter(n => !Number.isNaN(n));
-  if (nums.length < 2) return;
-  const mean = nums.reduce((a,b)=>a+b,0) / nums.length;
-  const std = Math.sqrt(nums.reduce((a,b)=>a+(b-mean)**2,0) / nums.length);
-  const out = document.getElementById("grpoOut");
-  if (std < 1e-8) {
-    out.innerHTML = `<div style="color:#f85149">⚠️ μ=${mean.toFixed(2)}, σ=0.000 → 全部回答得分相同！相对优势全为 0，<b>本组产生零学习信号</b>（所以 GRPO 需动态筛选中等难度题）。</div>`;
-    return;
-  }
-  const rows = nums.map((r, i) => {
-    const adv = (r - mean) / (std + 1e-6);
-    const col = adv > 0 ? "#7ee787" : "#f85149";
-    return `<div style="display:flex;justify-content:space-between;padding:2px 0"><span>回答 #${i+1} (r=${r.toFixed(2)})</span><span style="color:${col}">优势 A=${adv>=0?'+':''}${adv.toFixed(3)} ${adv>0?'↑ 鼓励':'↓ 压低'}</span></div>`;
-  }).join("");
-  out.innerHTML = `<div style="color:#8b949e;margin-bottom:4px">μ = ${mean.toFixed(3)} ｜ σ = ${std.toFixed(3)}</div>${rows}`;
-}
-
-function drawDPO() {
-  const beta = +document.getElementById("betaSlider").value;
-  document.getElementById("betaVal").textContent = beta.toFixed(2);
-  const c = document.getElementById("dpoCanvas");
-  const { ctx, w, h } = window.setupDprCanvas(c, 420, 175);
-  ctx.clearRect(0, 0, w, h);
-  const padL = 34, padB = 22, padT = 14, padR = 10;
-  const pw = w - padL - padR, ph = h - padT - padB;
-  ctx.strokeStyle = "#30363d";
-  ctx.beginPath(); ctx.moveTo(padL, padT); ctx.lineTo(padL, h - padB); ctx.lineTo(w - padR, h - padB); ctx.stroke();
-
-  const plot = (fn, col) => {
-    ctx.strokeStyle = col; ctx.lineWidth = 2.2; ctx.beginPath();
-    for (let i = 0; i <= 120; i++) {
-      const m = -15 + (i / 120) * 30;
-      const v = Math.min(4.0, fn(m));
-      const x = padL + (i / 120) * pw;
-      const y = padT + ph - (v / 4.0) * ph;
-      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
-    }
-    ctx.stroke();
-  };
-  plot(m => Math.log(1 + Math.exp(-beta * m)), "#58a6ff");
-  plot(m => (beta / (1 + Math.exp(beta * m))) * 8, "#7ee787"); // scaled gradient
-  ctx.fillStyle = "#58a6ff"; ctx.font = "10.5px monospace"; ctx.fillText("DPO Loss", padL + 8, 16);
-  ctx.fillStyle = "#7ee787"; ctx.fillText("梯度权重 (×8)", padL + 74, 16);
-  ctx.fillStyle = "#8b949e"; ctx.fillText("差值 margin = -15", padL, h - 6); ctx.fillText("+15", w - 34, h - 6);
-}
-
-function calcMem() {
-  const N = +document.getElementById("sizeSlider").value;
+let N = 7, beta = 0.10, advs = [], rewards = [];
+function calcAll() {
+  N = +document.getElementById("sizeSlider").value;
+  beta = +document.getElementById("betaSlider").value;
   document.getElementById("sizeVal").textContent = N + "B";
-  // Rough standard training footprint (GB per billion params):
-  // Trainable BF16 model w/ AdamW FP32 states + grad: ~16 GB/B; frozen BF16 model: ~2 GB/B
-  document.getElementById("memPPO").textContent = Math.round(N * (16 + 16 + 2 + 2)) + " GB";
-  document.getElementById("memGRPO").textContent = Math.round(N * (16 + 2)) + " GB";
-  document.getElementById("memDPO").textContent = Math.round(N * (16 + 2)) + " GB";
-  document.getElementById("memQL").textContent = (N * 0.55 + 4).toFixed(1) + " GB";
+  document.getElementById("betaVal").textContent = beta.toFixed(2);
+  rewards = document.getElementById("grpoInput").value.split(/[,，\s]+/).map(Number).filter(n => !Number.isNaN(n));
+  if (rewards.length < 2) rewards = [1, 0];
+  const mean = rewards.reduce((a,b)=>a+b,0)/rewards.length;
+  const std = Math.sqrt(rewards.reduce((a,b)=>a+(b-mean)**2,0)/rewards.length);
+  advs = std < 1e-8 ? rewards.map(() => 0) : rewards.map(r => (r - mean) / (std + 1e-6));
+  document.getElementById("grpoMsg").innerHTML = std < 1e-8
+    ? `<span style="color:#f85149">⚠️ μ=${mean.toFixed(2)}, σ=0 → 全组相同得分，相对优势全为 0（零梯度浪费算力！）</span>`
+    : `μ=${mean.toFixed(3)} ｜ σ=${std.toFixed(3)} ｜ 优势 A = [${advs.map(a => (a>=0?"+":"")+a.toFixed(2)).join(", ")}]`;
 }
+function setG(v) { document.getElementById("grpoInput").value = v; calcAll(); }
 
-document.getElementById("grpoInput").addEventListener("input", calcGRPO);
-document.getElementById("betaSlider").addEventListener("input", drawDPO);
-document.getElementById("sizeSlider").addEventListener("input", calcMem);
-calcGRPO(); drawDPO(); calcMem();
+createGL3DStage(document.getElementById("stageMount"), {
+  yaw: -0.45, pitch: 0.34, dist: 580, height: "clamp(380px,54vh,520px)",
+  onFrame(g) {
+    const baseY = -80;
+    g.grid(260, 170, 44, baseY, [0.22, 0.4, 0.68], 0.2);
+
+    // 1. Left: 4 VRAM footprint towers (scaled to max = PPO)
+    const ppo = N * 36, grpo = N * 18, dpo = N * 18, ql = N * 0.55 + 4;
+    const maxM = Math.max(10, ppo);
+    const towers = [
+      ["PPO", ppo, [0.98, 0.3, 0.28]],
+      ["GRPO", grpo, [0.28, 0.62, 1.0]],
+      ["DPO", dpo, [0.26, 0.88, 0.52]],
+      ["QLoRA", ql, [0.98, 0.82, 0.26]],
+    ];
+    towers.forEach(([nm, gb, col], i) => {
+      const x = -210 + i * 50, h = Math.max(6, (gb / maxM) * 155);
+      g.box(x, baseY + h / 2, 20, 34, h, 34, col[0], col[1], col[2], 0.9);
+      g.label(nm, x, baseY + h + 18, 20, "#e6edf3", `${Math.round(gb)}G`);
+    });
+    g.label(`${N}B 训练显存对比`, -135, baseY + 182, 20, "#e3b341");
+
+    // 2. Right-front: GRPO group relative advantage bars (+ green up, - red down)
+    const midY = baseY + 75;
+    g.quad(30, midY, -25, 250, midY, -25, 250, midY, 65, 30, midY, 65, 0.3, 0.4, 0.55, 0.25);
+    advs.slice(0, 8).forEach((a, i) => {
+      const x = 52 + i * 28;
+      const h = Math.max(3, Math.abs(a) * 38);
+      const up = a > 0;
+      const cy = a === 0 ? midY : (up ? midY + h / 2 : midY - h / 2);
+      g.box(x, cy, 20, 18, h, 18, a === 0 ? 0.5 : up ? 0.28 : 0.98, a === 0 ? 0.55 : up ? 0.95 : 0.28, a === 0 ? 0.6 : up ? 0.5 : 0.28, 0.95);
+      g.label((a >= 0 ? "+" : "") + a.toFixed(1), x, cy + (up ? h/2 + 12 : -h/2 - 10), 20, up ? "#7ee787" : "#f85149");
+    });
+    g.label("GRPO 组内相对优势 A_i", 140, baseY + 178, 20, "#7ee787", "绿↑鼓励  红↓压低");
+
+    // 3. Back wall: DPO Loss ribbon wall vs margin (-15..+15)
+    const S = 38;
+    for (let i = 0; i < S; i++) {
+      const m1 = -15 + (i / S) * 30, m2 = -15 + ((i + 1) / S) * 30;
+      const x1 = -190 + (i / S) * 380, x2 = -190 + ((i + 1) / S) * 380;
+      const v1 = Math.min(4.0, Math.log(1 + Math.exp(-beta * m1))) * 32;
+      const v2 = Math.min(4.0, Math.log(1 + Math.exp(-beta * m2))) * 32;
+      g.quad(x1, baseY, -105, x2, baseY, -105, x2, baseY + v2, -105, x1, baseY + v1, -105, 0.28, 0.65, 1.0, 0.58);
+    }
+    g.label(`DPO Loss 墙面 (β=${beta.toFixed(2)})`, 0, baseY + 148, -105, "#58a6ff");
+  }
+});
+
+["sizeSlider","betaSlider","grpoInput"].forEach(id => document.getElementById(id).addEventListener("input", calcAll));
+calcAll();
 </script>
 </body>
 </html>

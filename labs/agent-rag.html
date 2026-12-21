@@ -3,140 +3,119 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>A12 · 真中文微语料 RAG 混合检索实验室</title>
+<title>A12 · 3D WebGL 真中文微语料 RAG 检索</title>
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
 <nav class="site-nav"></nav>
-<main class="wrap">
-  <section class="hero">
-    <div class="btn-row" style="margin-bottom:6px">
-      <span class="badge s1">真检索重做 · A12</span>
+<main class="wrap" style="max-width:1360px">
+  <section class="hero" style="padding:14px 18px;margin-bottom:10px">
+    <div class="btn-row" style="margin-bottom:4px">
+      <span class="badge s1">3D WebGL 真检索 · A12</span>
       <span class="badge">对应概念：c86 / c87 / c90 / c91</span>
     </div>
-    <h1>真中文微语料 RAG（Chunking + BM25 + 向量 + RRF 融合）</h1>
-    <p>输入任意查询词（比如 <code>E-404 报错</code> 或 <code>防止模型乱说</code>），浏览器里<b>真跑 BM25 词频打分 + 字符向量余弦相似度 + RRF 倒数排名融合</b>，亲眼看双路召回如何互补！</p>
+    <h1 style="margin:4px 0 2px;font-size:1.3rem">3D 真中文微语料 RAG：BM25 + 向量余弦 + RRF 融合高塔</h1>
+    <p style="font-size:.86rem">输入任意查询词，实时升起 6 篇知识块的 <b>3D 叠层打分塔</b>：<b>蓝柱=BM25 字词命中</b>、<b>紫柱=语义向量得分</b>、<b>金顶=RRF 最终融合排名</b>！</p>
   </section>
 
-  <div class="panel" style="margin-bottom:14px">
+  <div id="stageMount"></div>
+
+  <div class="panel" style="margin-top:12px">
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
-      <input id="qInput" class="search" value="E-404 报错怎么处理" placeholder="输入检索问题...">
+      <input id="qInput" class="search" value="E-404 报错怎么处理" placeholder="输入检索问题..." style="flex:1;min-width:200px">
       <button class="btn sm" onclick="setQ('E-404 报错怎么处理')">搜精确错误码</button>
       <button class="btn sm" onclick="setQ('怎么防止大模型胡说八道')">搜同义语义</button>
       <button class="btn sm" onclick="setQ('如何省显存微调 70B')">搜微调显存</button>
     </div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px">
-      <div class="ctrl-group" style="margin:0">
-        <div class="ctrl-label"><span>RRF 平滑常数 k</span><b id="kVal">10</b></div>
-        <input type="range" id="kSlider" min="1" max="60" value="10">
-      </div>
-      <div class="ctrl-group" style="margin:0">
-        <div class="ctrl-label"><span>向量权重（其余给 BM25）</span><b id="wVal">0.50</b></div>
-        <input type="range" id="wSlider" min="0" max="1" step="0.1" value="0.5">
-      </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:10px">
+      <div class="ctrl-group" style="margin:0"><div class="ctrl-label"><span>RRF 平滑常数 k</span><b id="kVal">10</b></div><input type="range" id="kSlider" min="1" max="60" value="10"></div>
+      <div class="ctrl-group" style="margin:0"><div class="ctrl-label"><span>向量权重（其余给 BM25）</span><b id="wVal">0.50</b></div><input type="range" id="wSlider" min="0" max="1" step="0.1" value="0.5"></div>
     </div>
-  </div>
-
-  <div class="panel">
-    <b style="font-size:.93rem;display:block;margin-bottom:8px">实时三路召回与 RRF 排名结果（共 6 条内置知识块）</b>
-    <div id="ragOut" style="display:flex;flex-direction:column;gap:8px"></div>
-  </div>
-
-  <div class="code-panel">
-    <div class="code-head"><span>对应核心代码（RRF 倒数排名融合）</span><span>Python</span></div>
-    <pre>def rrf_fuse(bm25_ranks, vec_ranks, k=60):
-    scores = {}
-    for rank, doc_id in enumerate(bm25_ranks, start=1):
-        scores[doc_id] = scores.get(doc_id, 0) + 1.0 / (k + rank)
-    for rank, doc_id in enumerate(vec_ranks, start=1):
-        scores[doc_id] = scores.get(doc_id, 0) + 1.0 / (k + rank)
-    return sorted(scores.items(), key=lambda x: x[1], reverse=True)</pre>
+    <div id="ragOut" style="font-size:.82rem;color:#c9d1d9;display:grid;gap:6px"></div>
   </div>
 
   <footer>
-    <a href="rlhf-dpo-grpo.html">← 上一个：A11 对齐数学沙盘</a> · <a href="jepa.html">下一个：S11 真 JEPA →</a>
+    <a href="rlhf-dpo-grpo.html">← 上一个：A11 3D 对齐沙盘</a> · <a href="jepa.html">下一个：S11 3D 真 JEPA →</a>
   </footer>
 </main>
 
+<script src="../assets/gl3d.js"></script>
 <script src="../assets/shell.js"></script>
 <script>
 const DOCS = [
-  { id: "D1", title: "RAG 与抗幻觉指南", text: "检索增强生成（RAG）通过先查外部知识库再作答，专治大模型幻觉、知识过时与胡说八道，常配合 Rerank 重排提升忠实度。", sem: ["幻觉","胡说","乱说","知识库","检索","防","准确","大模型","RAG"] },
-  { id: "D2", title: "网关故障码手册", text: "遇到 E-404 报错时，首先检查上游服务路由前缀与 Nginx 反代配置，确认模型端口 8012 是否处于 Listen 状态并查看 Trace 日志。", sem: ["报错","错误码","E-404","故障","端口","日志","路由","处理","网关"] },
-  { id: "D3", title: "QLoRA 单卡微调", text: "QLoRA 将冻结的 70B 底座权重压缩为 4-bit NF4 量化格式，再旁挂低秩矩阵 B·A，实现单张消费级显卡微调大模型，大幅节省显存。", sem: ["微调","显存","省","量化","70B","LoRA","QLoRA","单卡","低秩"] },
-  { id: "D4", title: "LangGraph 生产编排", text: "生产级 Agent 建议用 LangGraph 有环状态机管理显式 State，配合步数上限与 HITL 人工确认闸门，防止 ReAct 死循环。", sem: ["Agent","循环","状态机","LangGraph","熔断","生产","人工"] },
-  { id: "D5", title: "KV Cache 显存优化", text: "vLLM 的 PagedAttention 将 KV Cache 分页存放在非连续物理显存块中，几乎消除碎片并支持多请求共享 Prefix Caching。", sem: ["显存","缓存","KV","分页","vLLM","并发","吞吐"] },
-  { id: "D6", title: "Eval 回归评测体系", text: "没有数字指标的优化不算完成：留出封存终考集，用 Trace 记录工具调用路径，配合 LLM-as-a-Judge 定期定位 Bad Case。", sem: ["评测","Eval","幻觉","准确","测试","指标","Trace"] },
+  { id:"D1", title:"RAG 抗幻觉", text:"检索增强生成专治大模型幻觉、知识过时与胡说八道，常配合 Rerank 重排。", sem:["幻觉","胡说","乱说","知识库","检索","防","准确","大模型","RAG"] },
+  { id:"D2", title:"网关故障码", text:"遇到 E-404 报错检查上游路由前缀与 Nginx 反代，确认端口 8012 与 Trace 日志。", sem:["报错","错误码","E-404","故障","端口","日志","路由","处理","网关"] },
+  { id:"D3", title:"QLoRA 微调", text:"冻结 70B 底座压为 4-bit NF4 量化再挂低秩 B·A，单卡省显存微调。", sem:["微调","显存","省","量化","70B","LoRA","QLoRA","单卡","低秩"] },
+  { id:"D4", title:"LangGraph 编排", text:"生产 Agent 用有环状态机管理显式 State，配合步数上限与 HITL 防死循环。", sem:["Agent","循环","状态机","LangGraph","熔断","生产","人工"] },
+  { id:"D5", title:"KV Cache 优化", text:"vLLM PagedAttention 分页存放 KV Cache，消除碎片并支持 Prefix Caching。", sem:["显存","缓存","KV","分页","vLLM","并发","吞吐"] },
+  { id:"D6", title:"Eval 评测体系", text:"留出封存终考集，用 Trace 记录调用路径配合 LLM-as-a-Judge 定位 Bad Case。", sem:["评测","Eval","幻觉","准确","测试","指标","Trace"] },
 ];
-
 function tokenize(s) {
-  const words = (s.toLowerCase().match(/[a-z0-9\-]+|[\u4e00-\u9fa5]/g) || []);
-  const bigrams = [];
-  for (let i = 0; i < words.length - 1; i++) bigrams.push(words[i] + words[i+1]);
-  return [...words, ...bigrams];
+  const ws = (s.toLowerCase().match(/[a-z0-9\-]+|[\u4e00-\u9fa5]/g) || []);
+  const bi = []; for (let i = 0; i < ws.length - 1; i++) bi.push(ws[i] + ws[i+1]);
+  return [...ws, ...bi];
+}
+function bm25(q, txt) {
+  const qt = tokenize(q), dt = tokenize(txt), tf = {};
+  dt.forEach(t => tf[t] = (tf[t] || 0) + 1);
+  return qt.reduce((s, t) => s + (tf[t] ? (tf[t]*2.2)/(tf[t]+1.2) : 0), 0);
+}
+function vecCos(q, d) {
+  const ql = q.toLowerCase(); let h = 0;
+  d.sem.forEach(kw => { if (ql.includes(kw.toLowerCase())) h += 1.8; else for (const ch of kw) if (ql.includes(ch)) h += 0.22; });
+  return Math.min(0.99, h / (Math.sqrt(d.sem.length)*1.4 + 0.5));
 }
 
-function bm25Score(q, docText) {
-  const qt = tokenize(q);
-  const dt = tokenize(docText);
-  const tf = {}; dt.forEach(t => tf[t] = (tf[t] || 0) + 1);
-  let score = 0;
-  qt.forEach(t => { if (tf[t]) score += (tf[t] * 2.2) / (tf[t] + 1.2); });
-  return score;
-}
-
-function vecCosine(q, doc) {
-  const ql = q.toLowerCase();
-  let hits = 0;
-  doc.sem.forEach(kw => {
-    if (ql.includes(kw.toLowerCase())) hits += 1.8;
-    else {
-      // char overlap soft semantic proxy
-      for (const ch of kw) if (ch.length && ql.includes(ch)) hits += 0.22;
-    }
-  });
-  return Math.min(0.99, hits / (Math.sqrt(doc.sem.length) * 1.4 + 0.5));
-}
-
-function setQ(q) { document.getElementById("qInput").value = q; render(); }
-
-function render() {
+let ranked = [];
+function calc() {
   const q = document.getElementById("qInput").value.trim() || "RAG";
   const k = +document.getElementById("kSlider").value;
   const vw = +document.getElementById("wSlider").value;
   document.getElementById("kVal").textContent = k;
   document.getElementById("wVal").textContent = vw.toFixed(2);
-
-  const scored = DOCS.map(d => ({
-    ...d,
-    bm25: bm25Score(q, d.title + " " + d.text),
-    vec: vecCosine(q, d),
-  }));
-
-  const bmRank = [...scored].sort((a,b) => b.bm25 - a.bm25).map(d => d.id);
-  const vecRank = [...scored].sort((a,b) => b.vec - a.vec).map(d => d.id);
-
+  const scored = DOCS.map(d => ({ ...d, bm: bm25(q, d.title+" "+d.text), vc: vecCos(q, d) }));
+  const bmR = [...scored].sort((a,b)=>b.bm-a.bm).map(d=>d.id);
+  const vcR = [...scored].sort((a,b)=>b.vc-a.vc).map(d=>d.id);
   scored.forEach(d => {
-    const rb = bmRank.indexOf(d.id) + 1;
-    const rv = vecRank.indexOf(d.id) + 1;
-    d.rb = rb; d.rv = rv;
-    d.rrf = (1 - vw) * (1 / (k + rb)) + vw * (1 / (k + rv));
+    d.rb = bmR.indexOf(d.id) + 1; d.rv = vcR.indexOf(d.id) + 1;
+    d.rrf = (1 - vw) * (1 / (k + d.rb)) + vw * (1 / (k + d.rv));
   });
-  scored.sort((a,b) => b.rrf - a.rrf);
-
-  document.getElementById("ragOut").innerHTML = scored.map((d, i) => `
-    <div style="padding:10px 12px;border-radius:9px;background:var(--card2);border:1px solid ${i===0?'#7ee787':'var(--line)'}">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:4px">
-        <span><b style="color:${i===0?'#7ee787':'#79c0ff'}">#${i+1} ${d.id}</b> · <b>${d.title}</b></span>
-        <span style="font-family:monospace;font-size:.76rem;color:var(--muted)">BM25:${d.bm25.toFixed(2)}(第${d.rb}) ｜ 向量:${d.vec.toFixed(2)}(第${d.rv}) ｜ <b style="color:#e3b341">RRF:${d.rrf.toFixed(4)}</b></span>
-      </div>
-      <div style="font-size:.82rem;color:#c9d1d9">${d.text}</div>
-    </div>
-  `).join("");
+  ranked = scored.sort((a,b) => b.rrf - a.rrf);
+  document.getElementById("ragOut").innerHTML = ranked.map((d, i) =>
+    `<div style="padding:7px 10px;border-radius:7px;background:#0b0f14;border:1px solid ${i===0?'#7ee787':'#30363d'}">
+      <b style="color:${i===0?'#7ee787':'#79c0ff'}">#${i+1} ${d.id} ${d.title}</b>
+      <span style="float:right;font-family:monospace;font-size:.76rem;color:#8b949e">BM25:${d.bm.toFixed(2)}(#${d.rb}) ｜ 向量:${d.vc.toFixed(2)}(#${d.rv}) ｜ <b style="color:#e3b341">RRF:${d.rrf.toFixed(4)}</b></span>
+      <div style="font-size:.78rem;color:#8b949e;margin-top:2px">${d.text}</div></div>`
+  ).join("");
 }
+function setQ(q) { document.getElementById("qInput").value = q; calc(); }
 
-["qInput","kSlider","wSlider"].forEach(id => document.getElementById(id).addEventListener("input", render));
-render();
+createGL3DStage(document.getElementById("stageMount"), {
+  yaw: -0.44, pitch: 0.34, dist: 540, height: "clamp(380px,54vh,520px)",
+  onFrame(g) {
+    const baseY = -88;
+    g.grid(250, 150, 42, baseY, [0.22, 0.4, 0.68], 0.22);
+    const maxBm = Math.max(0.5, ...ranked.map(d => d.bm));
+    const maxRrf = Math.max(0.01, ...ranked.map(d => d.rrf));
+    ranked.forEach((d, i) => {
+      const x = -180 + i * 72;
+      const hBm = Math.max(4, (d.bm / maxBm) * 95);
+      const hVc = Math.max(4, d.vc * 95);
+      const hRrf = Math.max(6, (d.rrf / maxRrf) * 145);
+      // Back row: RRF final golden/green tower
+      g.box(x, baseY + hRrf / 2, -40, 38, hRrf, 28, i === 0 ? 0.28 : 0.96, i === 0 ? 0.95 : 0.76, i === 0 ? 0.48 : 0.24, 0.92);
+      // Front left: BM25 blue pillar
+      g.box(x - 13, baseY + hBm / 2, 24, 20, hBm, 20, 0.24, 0.62, 1.0, 0.9);
+      // Front right: Vector purple pillar
+      g.box(x + 13, baseY + hVc / 2, 24, 20, hVc, 20, 0.78, 0.48, 1.0, 0.9);
+      g.label(`#${i+1} ${d.id}`, x, baseY + hRrf + 18, -40, i === 0 ? "#7ee787" : "#e3b341", d.title);
+    });
+    g.label("绿/金后塔=RRF 最终融合分  ｜  蓝=BM25  紫=向量", 0, baseY + 178, -20, "#79c0ff");
+  }
+});
+
+["qInput","kSlider","wSlider"].forEach(id => document.getElementById(id).addEventListener("input", calc));
+calc();
 </script>
 </body>
 </html>

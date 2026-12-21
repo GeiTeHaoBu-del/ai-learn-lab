@@ -3,108 +3,102 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>N2 · MHA / MQA / GQA / MLA 与真 KV Cache 显存计算器</title>
+<title>N2 · 3D WebGL MHA / GQA / MQA / MLA 显存塔</title>
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
 <nav class="site-nav"></nav>
-<main class="wrap">
-  <section class="hero">
-    <div class="btn-row" style="margin-bottom:6px">
-      <span class="badge s1">新增拼图 · N2</span>
+<main class="wrap" style="max-width:1360px">
+  <section class="hero" style="padding:14px 18px;margin-bottom:10px">
+    <div class="btn-row" style="margin-bottom:4px">
+      <span class="badge s1">3D WebGL 显存对比 · N2</span>
       <span class="badge">对应概念：c54 / c55 / c63 / c64</span>
     </div>
-    <h1>MHA → MQA → GQA → MLA + 真 KV Cache 显存计算器</h1>
-    <p>用真实生产公式 <code>KV = 2 × L × H_kv × d_head × B × T × bytes</code>（MLA 存低秩潜向量 <code>d_c</code>），直观对比为什么长上下文高并发时 KV Cache 会吃爆显卡！</p>
+    <h1 style="margin:4px 0 2px;font-size:1.3rem">3D MHA → GQA → MQA → MLA：真实 KV Cache 显存巨塔</h1>
+    <p style="font-size:.86rem">真实公式 <code>2 × L × H_kv × d_head × B × T × 2B</code>。左区 4 座巨塔直观看显存暴跌几十倍；右区悬浮 <b>Q→KV 头共享光束桥</b>！</p>
   </section>
 
-  <div class="panel" style="margin-bottom:14px">
+  <div id="stageMount"></div>
+
+  <div class="panel" style="margin-top:12px">
     <div class="btn-row" style="margin-bottom:10px">
-      <button class="btn sm active" id="pre7b">预设：Llama-3 8B (32层)</button>
-      <button class="btn sm" id="pre70b">预设：Llama-3 70B (80层)</button>
-      <button class="btn sm" id="pre32k">预设：长文 32k 并发 8</button>
+      <button class="btn sm active" id="pre7b">Llama-3 8B (32层)</button>
+      <button class="btn sm" id="pre70b">Llama-3 70B (80层)</button>
+      <button class="btn sm" id="pre32k">长文 32k 并发 8</button>
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px">
       <div class="ctrl-group" style="margin:0"><div class="ctrl-label"><span>层数 L</span><b id="lV">32</b></div><input type="range" id="lS" min="16" max="80" step="4" value="32"></div>
       <div class="ctrl-group" style="margin:0"><div class="ctrl-label"><span>Q 头数 H</span><b id="hV">32</b></div><input type="range" id="hS" min="8" max="64" step="8" value="32"></div>
-      <div class="ctrl-group" style="margin:0"><div class="ctrl-label"><span>GQA KV 头数 H_kv</span><b id="kvV">8</b></div><input type="range" id="kvS" min="1" max="32" step="1" value="8"></div>
-      <div class="ctrl-group" style="margin:0"><div class="ctrl-label"><span>上下文长度 T</span><b id="tV">8192</b></div><input type="range" id="tS" min="1024" max="65536" step="1024" value="8192"></div>
-      <div class="ctrl-group" style="margin:0"><div class="ctrl-label"><span>并发 Batch B</span><b id="bV">4</b></div><input type="range" id="bS" min="1" max="32" value="4"></div>
+      <div class="ctrl-group" style="margin:0"><div class="ctrl-label"><span>GQA H_kv</span><b id="kvV">8</b></div><input type="range" id="kvS" min="1" max="32" step="1" value="8"></div>
+      <div class="ctrl-group" style="margin:0"><div class="ctrl-label"><span>上下文 T</span><b id="tV">8192</b></div><input type="range" id="tS" min="1024" max="65536" step="1024" value="8192"></div>
+      <div class="ctrl-group" style="margin:0"><div class="ctrl-label"><span>Batch B</span><b id="bV">4</b></div><input type="range" id="bS" min="1" max="32" value="4"></div>
     </div>
   </div>
 
-  <div class="stats-grid" id="kvCards"></div>
-
-  <div class="panel" style="margin-top:14px">
-    <b style="font-size:.93rem;display:block;margin-bottom:8px">头共享映射对比（直观理解 MHA vs GQA vs MQA）</b>
-    <svg id="headSvg" class="diagram" viewBox="0 0 760 150"></svg>
-  </div>
-
-  <div class="code-panel">
-    <div class="code-head"><span>KV Cache 精确估算公式（面试高频！）</span><span>FP16 / BF16 = 2 bytes</span></div>
-    <pre>kv_bytes_MHA = 2 * L * H_q  * d_head * B * T * 2   # 2 = K and V
-kv_bytes_GQA = 2 * L * H_kv * d_head * B * T * 2   # Llama-3: H_q/H_kv = 4 或 8
-kv_bytes_MQA = 2 * L * 1    * d_head * B * T * 2   # 所有头共用 1 套 KV
-kv_bytes_MLA =     L * (d_c + d_rope) * B * T * 2  # DeepSeek-V3: 低秩压缩 c_KV=512+64</pre>
-  </div>
-
   <footer>
-    <a href="transformer-block.html">← 上一个：N1 Transformer 全链路</a> · <a href="micrograd.html">下一个：N3 Micrograd 计算图 →</a>
+    <a href="transformer-block.html">← 上一个：N1 3D Transformer</a> · <a href="micrograd.html">下一个：N3 3D Micrograd →</a>
   </footer>
 </main>
 
+<script src="../assets/gl3d.js"></script>
 <script src="../assets/shell.js"></script>
 <script>
 const el = id => document.getElementById(id);
-const fmtGB = b => (b / (1024**3)).toFixed(2) + " GB";
-
-function render() {
-  const L = +el("lS").value;
-  const H = +el("hS").value;
-  const Hkv = Math.min(H, +el("kvS").value);
+let mha = 1, gqa = 0.25, mqa = 0.03, mla = 0.07, H = 32, Hkv = 8;
+function upd() {
+  const L = +el("lS").value; H = +el("hS").value; Hkv = Math.min(H, +el("kvS").value);
   el("kvS").value = Hkv;
-  const T = +el("tS").value;
-  const B = +el("bS").value;
-  const dh = 128;
-
+  const T = +el("tS").value, B = +el("bS").value, dh = 128;
   el("lV").textContent = L; el("hV").textContent = H; el("kvV").textContent = Hkv;
   el("tV").textContent = T.toLocaleString(); el("bV").textContent = B;
-
-  const mha = 2 * L * H * dh * B * T * 2;
-  const gqa = 2 * L * Hkv * dh * B * T * 2;
-  const mqa = 2 * L * 1 * dh * B * T * 2;
-  const mla = L * (512 + 64) * B * T * 2; // DeepSeek-V3 compressed latent + decoupled RoPE
-
-  el("kvCards").innerHTML = `
-    <div class="stat-card"><div class="stat-num" style="color:#f85149">${fmtGB(mha)}</div><div class="stat-lbl">MHA 标准 (${H} KV 头) · 1.0×</div></div>
-    <div class="stat-card"><div class="stat-num" style="color:#ffa657">${fmtGB(gqa)}</div><div class="stat-lbl">GQA (${Hkv} KV 头) · 省 ${(mha/gqa).toFixed(1)}×</div></div>
-    <div class="stat-card"><div class="stat-num" style="color:#58a6ff">${fmtGB(mqa)}</div><div class="stat-lbl">MQA (1 KV 头) · 省 ${(mha/mqa).toFixed(1)}×</div></div>
-    <div class="stat-card"><div class="stat-num" style="color:#7ee787">${fmtGB(mla)}</div><div class="stat-lbl">MLA (DeepSeek-V3) · 省 ${(mha/mla).toFixed(1)}×</div></div>
-  `;
-
-  // Draw small schematic (8 Q heads -> 2 GQA KV groups)
-  let svg = "";
-  for (let i = 0; i < 8; i++) {
-    const qx = 60 + i * 36;
-    const gx = 96 + Math.floor(i / 4) * 144;
-    svg += `<line x1="${qx}" y1="54" x2="${gx}" y2="102" stroke="#58a6ff" stroke-width="1.6"/>`;
-    svg += `<rect x="${qx-13}" y="30" width="26" height="24" rx="4" fill="rgba(88,166,255,0.22)" stroke="#58a6ff"/><text x="${qx}" y="46" text-anchor="middle" fill="#e6edf3" font-size="10">Q${i}</text>`;
-  }
-  [0,1].forEach(g => {
-    const gx = 96 + g * 144;
-    svg += `<rect x="${gx-36}" y="102" width="72" height="26" rx="5" fill="rgba(255,166,87,0.22)" stroke="#ffa657"/><text x="${gx}" y="119" text-anchor="middle" fill="#ffa657" font-size="10.5">KV 组 ${g}</text>`;
-  });
-  svg += `<text x="530" y="64" text-anchor="middle" fill="#7ee787" font-size="12.5" font-weight="700">MLA 更进一步：</text>`;
-  svg += `<text x="530" y="88" text-anchor="middle" fill="#c9d1d9" font-size="11">不再按头存 KV，而是压成一个低维潜向量 c_KV</text>`;
-  svg += `<text x="530" y="112" text-anchor="middle" fill="#8b949e" font-size="10.5">推理时直接用矩阵吸收免展开！</text>`;
-  el("headSvg").innerHTML = svg;
+  mha = 2 * L * H * dh * B * T * 2 / (1024**3);
+  gqa = 2 * L * Hkv * dh * B * T * 2 / (1024**3);
+  mqa = 2 * L * 1 * dh * B * T * 2 / (1024**3);
+  mla = L * (512 + 64) * B * T * 2 / (1024**3);
 }
 
-["lS","hS","kvS","tS","bS"].forEach(id => el(id).addEventListener("input", render));
-el("pre7b").onclick = () => { el("lS").value=32; el("hS").value=32; el("kvS").value=8; el("tS").value=8192; el("bS").value=4; render(); };
-el("pre70b").onclick = () => { el("lS").value=80; el("hS").value=64; el("kvS").value=8; el("tS").value=8192; el("bS").value=4; render(); };
-el("pre32k").onclick = () => { el("lS").value=32; el("hS").value=32; el("kvS").value=8; el("tS").value=32768; el("bS").value=8; render(); };
-render();
+createGL3DStage(document.getElementById("stageMount"), {
+  yaw: -0.45, pitch: 0.34, dist: 560, height: "clamp(380px,54vh,520px)",
+  onFrame(g) {
+    const baseY = -90;
+    g.grid(260, 150, 42, baseY, [0.22, 0.4, 0.68], 0.2);
+
+    const bars = [
+      ["MHA", mha, [0.98, 0.28, 0.28], `1.0×`],
+      ["GQA", gqa, [0.98, 0.62, 0.22], `省 ${(mha/gqa).toFixed(1)}×`],
+      ["MQA", mqa, [0.28, 0.62, 1.0], `省 ${(mha/mqa).toFixed(1)}×`],
+      ["MLA", mla, [0.26, 0.94, 0.52], `省 ${(mha/mla).toFixed(1)}×`],
+    ];
+    bars.forEach(([nm, gb, col, note], i) => {
+      const x = -195 + i * 62, h = Math.max(8, (gb / Math.max(0.1, mha)) * 175);
+      g.box(x, baseY + h / 2, 0, 44, h, 44, col[0], col[1], col[2], 0.92);
+      g.label(`${nm} ${gb.toFixed(1)}G`, x, baseY + h + 18, 0, "#e6edf3", note);
+    });
+
+    // Right: 3D Q -> KV Head Sharing bridge (8 Q heads -> 2 GQA KV groups)
+    const qX0 = 60;
+    const groups = Math.max(1, Math.min(4, Math.round(Hkv / Math.max(1, H / 8))));
+    for (let i = 0; i < 8; i++) {
+      const x = qX0 + i * 24;
+      const gi = Math.min(groups - 1, Math.floor((i * groups) / 8));
+      const gx = qX0 + ((gi + 0.5) / groups) * 192 - 12;
+      g.box(x, baseY + 125, -20, 16, 18, 16, 0.28, 0.62, 1.0, 0.9);
+      g.line(x, baseY + 116, -20, gx, baseY + 34, 24, 0.45, 0.78, 1.0, 0.8);
+    }
+    for (let gi = 0; gi < groups; gi++) {
+      const gx = qX0 + ((gi + 0.5) / groups) * 192 - 12;
+      g.box(gx, baseY + 20, 24, 34, 28, 28, 0.98, 0.62, 0.22, 0.92);
+      g.label(`KV${gi}`, gx, baseY + 42, 24, "#ffa657");
+    }
+    g.label("Q 头共享 KV 组示意", qX0 + 84, baseY + 160, -20, "#79c0ff", `8 Q → ${groups} KV 组`);
+  }
+});
+
+["lS","hS","kvS","tS","bS"].forEach(id => el(id).addEventListener("input", upd));
+el("pre7b").onclick = () => { el("lS").value=32; el("hS").value=32; el("kvS").value=8; el("tS").value=8192; el("bS").value=4; upd(); };
+el("pre70b").onclick = () => { el("lS").value=80; el("hS").value=64; el("kvS").value=8; el("tS").value=8192; el("bS").value=4; upd(); };
+el("pre32k").onclick = () => { el("lS").value=32; el("hS").value=32; el("kvS").value=8; el("tS").value=32768; el("bS").value=8; upd(); };
+upd();
 </script>
 </body>
 </html>

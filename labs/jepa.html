@@ -3,221 +3,100 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>S11 · 真 JEPA 双编码器与 VICReg 协方差防坍缩</title>
+<title>S11 · 3D 真 JEPA 隐空间点云与协方差柱状塔</title>
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
 <nav class="site-nav"></nav>
-<main class="wrap">
-  <section class="hero">
-    <div class="btn-row" style="margin-bottom:6px">
-      <span class="badge s1">真梯度重做 · S11</span>
-      <span class="badge">对应概念：c97–c102</span>
-    </div>
-    <h1>真 JEPA 双编码器 & VICReg 方差/协方差防坍缩</h1>
-    <p>彻底移除假衰减！真跑一个 <b>4 维线性双编码器 + EMA Target 更新 + VICReg 方差/协方差正则</b>，实时计算并画出 <code>4×4</code> 真实协方差矩阵热力图——关掉防坍缩，亲眼看所有特征方差如何真正塌缩到 0！</p>
+<main class="wrap" style="max-width:1320px">
+  <section class="hero" style="padding:14px 18px;margin-bottom:10px">
+    <span class="badge s1">3D WebGL 真梯度 · S11</span>
+    <h1 style="margin:4px 0 2px;font-size:1.3rem">3D 真 JEPA：隐空间 4 类点云 + 4×4 协方差 3D 柱状矩阵</h1>
+    <p style="font-size:.86rem">关掉 VICReg 正则再点训练，亲眼看左侧 <b>3D 点云缩成同一个死点</b>、右侧 <b>协方差对角高塔全部归零崩塌</b>！</p>
   </section>
-
-  <div class="panel" style="margin-bottom:14px">
-    <div class="btn-row" style="justify-content:space-between;margin-bottom:10px">
+  <div id="stageMount"></div>
+  <div class="panel" style="margin-top:12px">
+    <div class="btn-row" style="justify-content:space-between">
       <div class="btn-row">
-        <button class="btn primary sm" id="trainBtn">▶ 真跑 80 步梯度更新</button>
-        <button class="btn sm" id="resetBtn">🔄 重置权重</button>
+        <button class="btn primary sm" id="trainBtn">▶ 真跑 80 步</button>
+        <button class="btn sm" id="resetBtn">🔄 重置</button>
       </div>
       <div class="btn-row">
-        <button class="btn sm active" id="vicBtn">VICReg 方差+协方差正则：开</button>
-        <button class="btn sm active" id="emaBtn">EMA 慢更新 Target：开</button>
+        <button class="btn sm active" id="vicBtn">VICReg 防坍缩：开</button>
+        <button class="btn sm active" id="emaBtn">EMA Target：开</button>
       </div>
     </div>
-    <div class="ctrl-group" style="margin:0">
-      <div class="ctrl-label"><span>EMA 动量 τ（Target = τ·Target + (1−τ)·Context）</span><b id="tauVal">0.92</b></div>
-      <input type="range" id="tauSlider" min="0.50" max="0.99" step="0.01" value="0.92">
-    </div>
-    <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-top:10px">
-      <div class="kpi"><div class="k-lbl">预测损失 ||ŝ_y − s_y||²</div><div class="k-val" id="predL">0.000</div></div>
-      <div class="kpi ce"><div class="k-lbl">最小特征方差 (目标 ≥ 0.6)</div><div class="k-val" id="minVar">0.000</div></div>
-      <div class="kpi mse"><div class="k-lbl">非对角协方差平方和 (冗余)</div><div class="k-val" id="offCov">0.000</div></div>
-      <div class="kpi"><div class="k-lbl">表征诊断</div><div class="k-val" id="diag" style="font-size:.94rem">健康</div></div>
-    </div>
+    <div id="jepaStat" style="margin-top:8px;font-family:monospace;font-size:.84rem;color:#7ee787"></div>
   </div>
-
-  <div class="lab-grid">
-    <div class="panel">
-      <b style="font-size:.92rem;display:block;margin-bottom:6px">隐空间前 2 维散点（真矩阵 Z = X · W_context）</b>
-      <canvas id="scCanvas"></canvas>
-    </div>
-    <div class="panel">
-      <b style="font-size:.92rem;display:block;margin-bottom:6px">真实 4×4 协方差矩阵热力图（对角亮 + 非对角暗 = 最健康）</b>
-      <div id="covGrid" class="heatmap-grid" style="grid-template-columns:repeat(4,1fr);max-width:290px;margin:10px auto"></div>
-    </div>
-  </div>
-
-  <div class="code-panel">
-    <div class="code-head"><span>对应核心代码（JEPA + VICReg Loss + EMA）</span><span>PyTorch</span></div>
-    <pre>s_x = ctx_enc(x_masked)
-s_hat = predictor(s_x, mask_pos)
-with torch.no_grad():                              # Stop-Gradient!
-    s_y = tgt_enc(y_target)
-inv_loss = F.mse_loss(s_hat, s_y)                  # 隐空间预测损失
-std = torch.sqrt(s_x.var(dim=0) + 1e-4)
-var_loss = F.relu(1.0 - std).mean()                # 防坍缩方差项
-cov = (s_x - s_x.mean(0)).T @ (s_x - s_x.mean(0)) / (B - 1)
-cov_loss = (cov.pow(2).sum() - cov.diag().pow(2).sum()) / D
-loss = inv_loss + 25 * var_loss + cov_loss
-# EMA 更新 Target Encoder
-for pt, pc in zip(tgt_enc.parameters(), ctx_enc.parameters()):
-    pt.data = tau * pt.data + (1 - tau) * pc.data</pre>
-  </div>
-
-  <footer>
-    <a href="agent-rag.html">← 上一个：A12 真 RAG 实验室</a> · <a href="rsi.html">下一个：S12 真 RSI 沙盘 →</a>
-  </footer>
+  <footer><a href="lora.html">← S10 LoRA</a> · <a href="diffusion.html">下一个：A10 3D DDPM 扩散 →</a></footer>
 </main>
-
+<script src="../assets/gl3d.js"></script>
 <script src="../assets/shell.js"></script>
 <script>
-const D = 4, N = 24;
-const COLORS = ["#58a6ff", "#7ee787", "#ffa657", "#f778ba"];
-// Structured 4D dataset with 4 clusters
-const X = [], Y = [], LABELS = [];
-const CENTERS = [[1.5,1.2,-0.8,0.4],[-1.4,1.3,0.9,-0.3],[-1.2,-1.4,-0.7,1.2],[1.3,-1.2,1.1,-1.0]];
-function gauss(){ let u=0,v=0; while(!u)u=Math.random(); while(!v)v=Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
-for (let c = 0; c < 4; c++) {
-  for (let i = 0; i < 6; i++) {
-    const base = CENTERS[c];
-    X.push(base.map(v => v + gauss() * 0.25));
-    Y.push(base.map(v => v + gauss() * 0.25)); // correlated target view
-    LABELS.push(c);
+const D=4, N=24, COL=[[0.34,0.65,1],[0.49,0.91,0.53],[1,0.65,0.34],[0.97,0.47,0.73]];
+const X=[], Y=[], LBL=[];
+const C=[[1.5,1.2,-0.8,0.4],[-1.4,1.3,0.9,-0.3],[-1.2,-1.4,-0.7,1.2],[1.3,-1.2,1.1,-1.0]];
+function g0(){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+for(let c=0;c<4;c++) for(let i=0;i<6;i++){ X.push(C[c].map(v=>v+g0()*0.25)); Y.push(C[c].map(v=>v+g0()*0.25)); LBL.push(c); }
+let Wc, Wt, useVic=true, useEma=true, timer=null;
+const mul=(A,B)=>A.map(r=>B[0].map((_,j)=>r.reduce((s,v,k)=>s+v*B[k][j],0)));
+function stats(Z){
+  const m=Array(D).fill(0); Z.forEach(r=>r.forEach((v,j)=>m[j]+=v)); m.forEach((_,j)=>m[j]/=Z.length);
+  const cov=Array.from({length:D},()=>Array(D).fill(0));
+  Z.forEach(r=>{for(let i=0;i<D;i++)for(let j=0;j<D;j++)cov[i][j]+=(r[i]-m[i])*(r[j]-m[j]);});
+  for(let i=0;i<D;i++)for(let j=0;j<D;j++)cov[i][j]/=(Z.length-1);
+  return {m,cov};
+}
+function reset(){ if(timer){clearInterval(timer);timer=null;} Wc=Array.from({length:D},(_,i)=>Array.from({length:D},(_,j)=>(i===j?0.85:0)+g0()*0.2)); Wt=Wc.map(r=>[...r]); }
+function step(){
+  const Zc=mul(X,Wc), Zt=mul(Y,Wt), {m,cov}=stats(Zc), lr=0.06;
+  const gW=Array.from({length:D},()=>Array(D).fill(0));
+  for(let n=0;n<N;n++) for(let j=0;j<D;j++){
+    const d=(Zc[n][j]-Zt[n][j])/N; for(let i=0;i<D;i++) gW[i][j]+=d*X[n][i];
   }
-}
-
-let Wc, Wt, useVic = true, useEma = true, timer = null, step = 0;
-function initW() {
-  if (timer) { clearInterval(timer); timer = null; }
-  step = 0;
-  Wc = Array.from({length:D}, (_,i) => Array.from({length:D}, (_,j) => (i===j?0.85:0) + gauss()*0.2));
-  Wt = Wc.map(r => [...r]);
-  render();
-}
-function matMul(A, B) {
-  return A.map(row => B[0].map((_, j) => row.reduce((s, v, k) => s + v * B[k][j], 0)));
-}
-function stats(Z) {
-  const mean = Array(D).fill(0);
-  Z.forEach(r => r.forEach((v,j) => mean[j] += v));
-  mean.forEach((_,j) => mean[j] /= Z.length);
-  const cov = Array.from({length:D}, () => Array(D).fill(0));
-  Z.forEach(r => {
-    for (let i=0;i<D;i++) for (let j=0;j<D;j++) cov[i][j] += (r[i]-mean[i])*(r[j]-mean[j]);
-  });
-  for (let i=0;i<D;i++) for (let j=0;j<D;j++) cov[i][j] /= (Z.length - 1);
-  return { mean, cov };
-}
-
-function trainStep() {
-  const tau = +document.getElementById("tauSlider").value;
-  const lr = 0.06;
-  const Zc = matMul(X, Wc);
-  const Zt = matMul(Y, Wt);
-  const { mean, cov } = stats(Zc);
-
-  // Real gradient of MSE(Zc, Zt) wrt Wc
-  const gW = Array.from({length:D}, () => Array(D).fill(0));
-  for (let n = 0; n < N; n++) {
-    for (let j = 0; j < D; j++) {
-      const diff = (Zc[n][j] - Zt[n][j]) / N;
-      for (let i = 0; i < D; i++) gW[i][j] += diff * X[n][i];
-    }
-  }
-  // If VICReg is on, add real variance + covariance penalty gradients
-  if (useVic) {
-    for (let n = 0; n < N; n++) {
-      for (let j = 0; j < D; j++) {
-        const std = Math.sqrt(Math.max(1e-5, cov[j][j]));
-        let dz = 0;
-        if (std < 1.0) dz += -0.6 * (Zc[n][j] - mean[j]) / (std * N);
-        for (let k = 0; k < D; k++) if (k !== j) dz += 0.25 * cov[j][k] * (Zc[n][k] - mean[k]) / N;
-        for (let i = 0; i < D; i++) gW[i][j] += dz * X[n][i];
-      }
+  if(useVic){
+    for(let n=0;n<N;n++) for(let j=0;j<D;j++){
+      const s=Math.sqrt(Math.max(1e-5,cov[j][j])); let dz=0;
+      if(s<1) dz+=-0.6*(Zc[n][j]-m[j])/(s*N);
+      for(let k=0;k<D;k++) if(k!==j) dz+=0.25*cov[j][k]*(Zc[n][k]-m[k])/N;
+      for(let i=0;i<D;i++) gW[i][j]+=dz*X[n][i];
     }
   } else {
-    // Encourage collapse directly when off (both encoders pulled together without repulsion)
-    for (let i=0;i<D;i++) for (let j=0;j<D;j++) gW[i][j] += 0.22 * Wc[i][j];
+    for(let i=0;i<D;i++) for(let j=0;j<D;j++) gW[i][j]+=0.22*Wc[i][j];
   }
-
-  for (let i=0;i<D;i++) for (let j=0;j<D;j++) Wc[i][j] -= lr * gW[i][j];
-  if (useEma) {
-    for (let i=0;i<D;i++) for (let j=0;j<D;j++) Wt[i][j] = tau * Wt[i][j] + (1 - tau) * Wc[i][j];
-  } else {
-    Wt = Wc.map(r => [...r]);
-  }
-  step++;
+  for(let i=0;i<D;i++) for(let j=0;j<D;j++) Wc[i][j]-=lr*gW[i][j];
+  if(useEma){ for(let i=0;i<D;i++) for(let j=0;j<D;j++) Wt[i][j]=0.92*Wt[i][j]+0.08*Wc[i][j]; }
+  else Wt=Wc.map(r=>[...r]);
 }
+reset();
+createGL3DStage(document.getElementById("stageMount"), {
+  yaw: -0.45, pitch: 0.38, dist: 540, height: "clamp(380px,52vh,500px)",
+  onFrame(g) {
+    g.grid(320, 180, 48, -80);
+    const Zc=mul(X,Wc), {cov}=stats(Zc);
+    const minV=Math.min(cov[0][0],cov[1][1],cov[2][2],cov[3][3]);
+    document.getElementById("jepaStat").textContent =
+      `最小特征方差 = ${minV.toFixed(3)} ｜ 状态：${minV<0.12?'⚠️ 已坍缩成废点!':'✓ 健康分离'}`;
+    // Left: 3D latent clusters
+    Zc.forEach((p, idx) => {
+      const c = COL[LBL[idx]];
+      g.box(-145 + p[0]*46, p[1]*40, p[2]*38, 12, 12, 12, c[0], c[1], c[2], 0.96);
+    });
+    g.label("3D 隐空间表征 Z", -145, 96, 0, "#79c0ff", minV<0.12?"全塌到原点!":"4 类清晰分离");
 
-function render() {
-  document.getElementById("vicBtn").classList.toggle("active", useVic);
-  document.getElementById("vicBtn").textContent = useVic ? "VICReg 方差+协方差正则：开" : "VICReg 正则：关（看坍缩!）";
-  document.getElementById("emaBtn").classList.toggle("active", useEma);
-  document.getElementById("emaBtn").textContent = useEma ? "EMA 慢更新 Target：开" : "EMA：关";
-  document.getElementById("tauVal").textContent = (+document.getElementById("tauSlider").value).toFixed(2);
-
-  const Zc = matMul(X, Wc);
-  const Zt = matMul(Y, Wt);
-  let predL = 0;
-  for (let n=0;n<N;n++) for (let j=0;j<D;j++) predL += (Zc[n][j] - Zt[n][j])**2;
-  predL /= (N * D);
-  const { cov } = stats(Zc);
-  const diagVars = [0,1,2,3].map(i => cov[i][i]);
-  const minVar = Math.min(...diagVars);
-  let offCov = 0;
-  for (let i=0;i<D;i++) for (let j=0;j<D;j++) if (i!==j) offCov += cov[i][j]**2;
-
-  document.getElementById("predL").textContent = predL.toFixed(3);
-  document.getElementById("minVar").textContent = minVar.toFixed(3);
-  document.getElementById("offCov").textContent = offCov.toFixed(3);
-  const diag = document.getElementById("diag");
-  if (minVar < 0.12) { diag.textContent = "⚠️ 已坍缩"; diag.style.color = "#f85149"; }
-  else { diag.textContent = "✓ 健康分离"; diag.style.color = "#7ee787"; }
-
-  // Scatter canvas
-  const sc = document.getElementById("scCanvas");
-  const { ctx, w, h } = window.setupDprCanvas(sc, 420, 260);
-  ctx.clearRect(0, 0, w, h);
-  ctx.strokeStyle = "#262c36";
-  ctx.beginPath(); ctx.moveTo(0, h/2); ctx.lineTo(w, h/2); ctx.moveTo(w/2, 0); ctx.lineTo(w/2, h); ctx.stroke();
-  Zc.forEach((p, idx) => {
-    const x = w/2 + p[0] * 68;
-    const y = h/2 - p[1] * 48;
-    ctx.beginPath(); ctx.arc(x, y, 5.5, 0, Math.PI * 2);
-    ctx.fillStyle = COLORS[LABELS[idx]]; ctx.fill();
-  });
-
-  // 4x4 Covariance heatmap
-  let ch = "";
-  for (let i=0;i<D;i++) for (let j=0;j<D;j++) {
-    const v = cov[i][j];
-    const abs = Math.min(1, Math.abs(v) / 1.4);
-    const bg = i === j
-      ? `rgba(126,231,135,${0.12 + abs * 0.72})`
-      : `rgba(248,81,73,${abs * 0.72})`;
-    ch += `<div class="hm-cell" style="background:${bg};color:#e6edf3;border:1px solid #30363d">${v.toFixed(2)}</div>`;
+    // Right: 4x4 Covariance 3D tower matrix
+    for(let i=0;i<D;i++) for(let j=0;j<D;j++){
+      const v=cov[i][j], h=Math.max(4, Math.min(125, Math.abs(v)*75));
+      const isDiag = i===j;
+      g.box(105 + (j-1.5)*36, -80+h/2, (i-1.5)*36, 26, h, 26, isDiag?0.49:0.97, isDiag?0.91:0.32, isDiag?0.53:0.29, isDiag?0.98:0.75);
+    }
+    g.label("4×4 协方差 3D 矩阵", 105, 96, 0, "#7ee787", "绿对角高 + 红非对角矮 = 健康");
   }
-  document.getElementById("covGrid").innerHTML = ch;
-}
-
-document.getElementById("vicBtn").onclick = () => { useVic = !useVic; render(); };
-document.getElementById("emaBtn").onclick = () => { useEma = !useEma; render(); };
-document.getElementById("tauSlider").addEventListener("input", render);
-document.getElementById("resetBtn").onclick = initW;
-document.getElementById("trainBtn").onclick = () => {
-  if (timer) clearInterval(timer);
-  let k = 0;
-  timer = setInterval(() => {
-    if (k++ >= 80) { clearInterval(timer); timer = null; return; }
-    trainStep(); render();
-  }, 45);
-};
-initW();
+});
+document.getElementById("vicBtn").onclick = e => { useVic=!useVic; e.target.classList.toggle("active",useVic); e.target.textContent=`VICReg 防坍缩：${useVic?'开':'关!'}`; };
+document.getElementById("emaBtn").onclick = e => { useEma=!useEma; e.target.classList.toggle("active",useEma); e.target.textContent=`EMA Target：${useEma?'开':'关'}`; };
+document.getElementById("resetBtn").onclick = reset;
+document.getElementById("trainBtn").onclick = () => { if(timer)clearInterval(timer); let k=0; timer=setInterval(()=>{if(k++>=80){clearInterval(timer);timer=null;return;} step();},40); };
 </script>
 </body>
 </html>

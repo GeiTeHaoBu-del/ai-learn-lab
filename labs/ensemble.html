@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A7 · Bagging vs Boosting 集成学习对比</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<nav class="site-nav">
+  <div class="nav-inner">
+    <a class="brand" href="../index.html"><span class="brand-dot"></span>AI 学习工作台</a>
+    <div class="nav-links">
+      <a href="../index.html">首页</a>
+      <a href="../depth-axis.html">概念深度轴</a>
+      <a href="../timeline.html">技术时间轴</a>
+      <a class="active" href="ensemble.html">A7 集成学习</a>
+    </div>
+  </div>
+</nav>
+
+<main class="wrap">
+  <section class="hero">
+    <div class="btn-row" style="margin-bottom:6px">
+      <span class="badge info">A7 · 经典 ML</span>
+      <span class="badge">对应概念：c19 / c20</span>
+    </div>
+    <h1>Bagging（随机森林）vs Boosting（GBDT 拟合残差）</h1>
+    <p>直观对比「<b>并行投票降方差</b>」与「<b>串行专学残差降偏差</b>」，顺便验证「3 个 70% 独立医生投票 = 78.4%」。</p>
+  </section>
+
+  <div class="lab-grid">
+    <div class="panel">
+      <h3 style="margin:0 0 8px;color:#58a6ff">1. Bagging / 随机森林（并行投票）</h3>
+      <div class="ctrl-group">
+        <div class="ctrl-label"><span>单个医生准确率 p</span><b id="pVal">70%</b></div>
+        <input type="range" id="pSlider" min="0.51" max="0.90" step="0.01" value="0.70">
+      </div>
+      <div class="ctrl-group">
+        <div class="ctrl-label"><span>独立投票人数 N（奇数）</span><b id="nVal">3 人</b></div>
+        <input type="range" id="nSlider" min="1" max="25" step="2" value="3">
+      </div>
+      <div class="kpi ce"><div class="k-lbl">多数投票后整体准确率（独立前提）</div><div class="k-val" id="voteAcc">78.4%</div></div>
+      <p style="font-size:.82rem;color:var(--muted);margin:8px 0 0">LLM 里的 <b>Self-Consistency</b>（采样多次取众数）就是直接套用这个思想。</p>
+    </div>
+
+    <div class="panel">
+      <h3 style="margin:0 0 8px;color:#7ee787">2. Boosting / GBDT（串行填残差）</h3>
+      <p style="font-size:.83rem;color:var(--muted);margin:0 0 8px">真实房价 = <b>1600</b> 万。每加一棵新树，都专学「真实值 − 目前合计预测」的剩余残差：</p>
+      <div class="btn-row" style="margin-bottom:8px">
+        <button class="btn primary sm" id="addTreeBtn">+ 加一棵新树填残差</button>
+        <button class="btn sm" id="resetTreeBtn">重置</button>
+      </div>
+      <div id="boostList" style="display:flex;flex-direction:column;gap:6px;font-size:.84rem;font-family:monospace"></div>
+    </div>
+  </div>
+
+  <footer>
+    <a href="decision-tree.html">← 上一个：A6 决策树</a> · <a href="kv-cache.html">下一个：A8 KV Cache & PagedAttention →</a>
+  </footer>
+</main>
+
+<script>
+function comb(n, k) {
+  let r = 1;
+  for (let i = 1; i <= k; i++) r = r * (n - k + i) / i;
+  return r;
+}
+function updateBagging() {
+  const p = +document.getElementById("pSlider").value;
+  const n = +document.getElementById("nSlider").value;
+  document.getElementById("pVal").textContent = (p * 100).toFixed(0) + "%";
+  document.getElementById("nVal").textContent = n + " 人";
+  let acc = 0;
+  for (let k = Math.ceil(n / 2); k <= n; k++) {
+    acc += comb(n, k) * Math.pow(p, k) * Math.pow(1 - p, n - k);
+  }
+  document.getElementById("voteAcc").textContent = (acc * 100).toFixed(1) + "%";
+}
+document.getElementById("pSlider").addEventListener("input", updateBagging);
+document.getElementById("nSlider").addEventListener("input", updateBagging);
+updateBagging();
+
+let pred = 0, trees = [];
+function renderBoost() {
+  const el = document.getElementById("boostList");
+  if (!trees.length) { el.innerHTML = `<div style="color:var(--muted)">当前预测：0，残差：1600（点击上方按钮开始加树）</div>`; return; }
+  el.innerHTML = trees.map((t,i) => `
+    <div style="padding:7px 10px;border-radius:7px;background:var(--card2);border:1px solid var(--line)">
+      树 ${i+1}：瞄准残差 <b>${t.res.toFixed(0)}</b> → 输出修正 <span style="color:#7ee787">+${t.add.toFixed(0)}</span> → 合计预测 <b>${t.sum.toFixed(0)}</b>
+    </div>
+  `).join("");
+}
+document.getElementById("addTreeBtn").addEventListener("click", () => {
+  if (trees.length >= 6) return;
+  const res = 1600 - pred;
+  const add = res * 0.65;
+  pred += add;
+  trees.push({ res, add, sum: pred });
+  renderBoost();
+});
+document.getElementById("resetTreeBtn").addEventListener("click", () => { pred = 0; trees = []; renderBoost(); });
+renderBoost();
+</script>
+</body>
+</html>

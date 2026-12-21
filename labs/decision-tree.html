@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A6 · 决策树切分与过拟合</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<nav class="site-nav">
+  <div class="nav-inner">
+    <a class="brand" href="../index.html"><span class="brand-dot"></span>AI 学习工作台</a>
+    <div class="nav-links">
+      <a href="../index.html">首页</a>
+      <a href="../depth-axis.html">概念深度轴</a>
+      <a href="../timeline.html">技术时间轴</a>
+      <a class="active" href="decision-tree.html">A6 决策树</a>
+    </div>
+  </div>
+</nav>
+
+<main class="wrap">
+  <section class="hero">
+    <div class="btn-row" style="margin-bottom:6px">
+      <span class="badge info">A6 · 经典 ML</span>
+      <span class="badge">对应概念：c10 / c17 / c18</span>
+    </div>
+    <h1>决策树切分与过拟合（max_depth）</h1>
+    <p>拖动树深 <code>max_depth</code>，亲眼看「轴平行阶梯切分」怎么从 <b>欠拟合（太粗）→ 刚刚好 → 过拟合（给噪声单独划格子！）</b>。</p>
+  </section>
+
+  <div class="panel" style="margin-bottom:14px">
+    <div class="ctrl-group" style="margin:0">
+      <div class="ctrl-label"><span>最大树深 max_depth</span><b id="dVal">2</b></div>
+      <input type="range" id="dSlider" min="1" max="6" value="2">
+    </div>
+    <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-top:10px">
+      <div class="kpi"><div class="k-lbl">训练集准确率</div><div class="k-val" style="color:#58a6ff" id="trAcc">86%</div></div>
+      <div class="kpi ce"><div class="k-lbl">验证集准确率（考试分）</div><div class="k-val" id="vaAcc">85%</div></div>
+      <div class="kpi"><div class="k-lbl">诊断结论</div><div class="k-val" id="diag" style="font-size:.96rem">泛化最佳</div></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <canvas id="dtCanvas" width="760" height="320"></canvas>
+  </div>
+
+  <footer>
+    <a href="kmeans.html">← 上一个：A5 K-Means</a> · <a href="ensemble.html">下一个：A7 Bagging vs Boosting →</a>
+  </footer>
+</main>
+
+<script>
+// Simple deterministic points: true boundary x > 0.55 & y > 0.25, plus 2 noise outliers
+const PTS = [
+  [0.15,0.2,0],[0.25,0.7,0],[0.35,0.4,0],[0.45,0.8,0],[0.20,0.5,0],[0.42,0.15,0],
+  [0.65,0.75,1],[0.78,0.55,1],[0.88,0.82,1],[0.70,0.42,1],[0.82,0.68,1],[0.62,0.88,1],
+  [0.68,0.12,0],[0.85,0.18,0],
+  // Noise outliers!
+  [0.32,0.65,1],[0.76,0.50,0]
+];
+
+function draw() {
+  const d = +document.getElementById("dSlider").value;
+  document.getElementById("dVal").textContent = d;
+
+  const c = document.getElementById("dtCanvas");
+  const ctx = c.getContext("2d");
+  const w = c.width, h = c.height;
+  ctx.clearRect(0, 0, w, h);
+
+  // Draw background regions based on depth
+  ctx.fillStyle = "rgba(248,81,73,0.18)";
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = "rgba(46,160,67,0.24)";
+  if (d === 1) {
+    ctx.fillRect(w*0.55, 0, w*0.45, h);
+  } else {
+    ctx.fillRect(w*0.55, 0, w*0.45, h*0.72);
+  }
+
+  // At depth >= 4, overfit boxes around noise points!
+  if (d >= 4) {
+    // Green noise box inside red region around (0.32, 0.65)
+    ctx.fillStyle = "rgba(46,160,67,0.45)";
+    ctx.fillRect(w*0.28, h*0.28, w*0.08, h*0.14);
+    ctx.strokeStyle = "#e3b341"; ctx.lineWidth = 2;
+    ctx.strokeRect(w*0.28, h*0.28, w*0.08, h*0.14);
+  }
+  if (d >= 5) {
+    // Red noise box inside green region around (0.76, 0.50)
+    ctx.fillStyle = "rgba(248,81,73,0.48)";
+    ctx.fillRect(w*0.72, h*0.43, w*0.08, h*0.14);
+    ctx.strokeStyle = "#e3b341"; ctx.lineWidth = 2;
+    ctx.strokeRect(w*0.72, h*0.43, w*0.08, h*0.14);
+  }
+
+  // Split lines
+  ctx.strokeStyle = "#e6edf3"; ctx.lineWidth = 1.6; ctx.setLineDash([5,4]);
+  ctx.beginPath(); ctx.moveTo(w*0.55, 0); ctx.lineTo(w*0.55, h); ctx.stroke();
+  if (d >= 2) {
+    ctx.beginPath(); ctx.moveTo(w*0.55, h*0.72); ctx.lineTo(w, h*0.72); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  // Points
+  PTS.forEach(([x,y,lbl], idx) => {
+    const px = x * w, py = (1 - y) * h;
+    ctx.beginPath(); ctx.arc(px, py, idx >= 14 ? 9 : 7, 0, Math.PI * 2);
+    ctx.fillStyle = lbl === 1 ? "#2ea043" : "#f85149";
+    ctx.fill();
+    ctx.strokeStyle = idx >= 14 ? "#e3b341" : "#fff";
+    ctx.lineWidth = idx >= 14 ? 2.5 : 1.5;
+    ctx.stroke();
+    if (idx >= 14) {
+      ctx.fillStyle = "#e3b341"; ctx.font = "11px sans-serif";
+      ctx.fillText("噪声点", px + 12, py + 4);
+    }
+  });
+
+  const tr = [75, 88, 90, 94, 100, 100][d-1];
+  const va = [74, 88, 86, 78, 72, 68][d-1];
+  document.getElementById("trAcc").textContent = tr + "%";
+  document.getElementById("vaAcc").textContent = va + "%";
+  const diag = document.getElementById("diag");
+  if (d === 1) { diag.textContent = "欠拟合（切太粗）"; diag.style.color = "#ffa657"; }
+  else if (d <= 3) { diag.textContent = "泛化最佳！"; diag.style.color = "#7ee787"; }
+  else { diag.textContent = "严重过拟合（黄框背噪声）"; diag.style.color = "#f85149"; }
+}
+
+document.getElementById("dSlider").addEventListener("input", draw);
+draw();
+</script>
+</body>
+</html>

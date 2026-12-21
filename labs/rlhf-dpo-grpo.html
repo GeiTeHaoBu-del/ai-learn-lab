@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A11 · RLHF (PPO) vs DPO vs GRPO 架构对比</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<nav class="site-nav">
+  <div class="nav-inner">
+    <a class="brand" href="../index.html"><span class="brand-dot"></span>AI 学习工作台</a>
+    <div class="nav-links">
+      <a href="../index.html">首页</a>
+      <a href="../depth-axis.html">概念深度轴</a>
+      <a href="../timeline.html">技术时间轴</a>
+      <a class="active" href="rlhf-dpo-grpo.html">A11 对齐对比</a>
+    </div>
+  </div>
+</nav>
+
+<main class="wrap">
+  <section class="hero">
+    <div class="btn-row" style="margin-bottom:6px">
+      <span class="badge info">A11 · 后训练与对齐</span>
+      <span class="badge">对应概念：c77 / c78 / c80</span>
+    </div>
+    <h1>RLHF (PPO) vs DPO vs GRPO 架构对比</h1>
+    <p>一键切换三代大模型对齐范式，看懂<b>显存里到底要同时装几个大模型</b>、为什么要从 PPO 演化到 DPO 和 GRPO！</p>
+  </section>
+
+  <div class="panel" style="margin-bottom:14px">
+    <div class="btn-row" style="margin-bottom:12px">
+      <button class="btn sm active" data-m="ppo">RLHF + PPO (4 模型)</button>
+      <button class="btn sm" data-m="dpo">DPO (2 模型 · 免奖励模型)</button>
+      <button class="btn sm" data-m="grpo">GRPO (2 模型 + 规则 · 免 Critic)</button>
+    </div>
+    <svg id="alignSvg" class="diagram" viewBox="0 0 760 230"></svg>
+    <div id="alignDesc" style="margin-top:10px;padding:10px;border-radius:8px;background:var(--card2);border:1px solid var(--line);font-size:.86rem"></div>
+  </div>
+
+  <footer>
+    <a href="diffusion.html">← 上一个：A10 扩散模型</a> · <a href="agent-rag.html">下一个：A12 Agent & RAG 流程 →</a>
+  </footer>
+</main>
+
+<script>
+const INFO = {
+  ppo: {
+    svg: `
+      <rect x="28" y="34" width="155" height="62" rx="8" fill="rgba(88,166,255,0.2)" stroke="#58a6ff" stroke-width="2"/>
+      <text x="105" y="61" text-anchor="middle" fill="#e6edf3" font-size="12" font-weight="700">1. Policy 模型 (训练)</text>
+      <text x="105" y="79" text-anchor="middle" fill="#8b949e" font-size="10">生成回答</text>
+
+      <rect x="28" y="130" width="155" height="62" rx="8" fill="rgba(139,148,158,0.16)" stroke="#8b949e" stroke-dasharray="4,3"/>
+      <text x="105" y="157" text-anchor="middle" fill="#c9d1d9" font-size="12" font-weight="700">2. Reference (冻结)</text>
+      <text x="105" y="175" text-anchor="middle" fill="#8b949e" font-size="10">KL 惩罚防跑偏</text>
+
+      <rect x="295" y="34" width="165" height="62" rx="8" fill="rgba(255,166,87,0.18)" stroke="#ffa657" stroke-width="2"/>
+      <text x="377" y="61" text-anchor="middle" fill="#ffa657" font-size="12" font-weight="700">3. Reward 模型 (冻结)</text>
+      <text x="377" y="79" text-anchor="middle" fill="#8b949e" font-size="10">给回答打总分</text>
+
+      <rect x="295" y="130" width="165" height="62" rx="8" fill="rgba(248,81,73,0.18)" stroke="#f85149" stroke-width="2"/>
+      <text x="377" y="157" text-anchor="middle" fill="#f85149" font-size="12" font-weight="700">4. Critic 价值网 (训练)</text>
+      <text x="377" y="175" text-anchor="middle" fill="#8b949e" font-size="10">估计优势基线</text>
+
+      <rect x="550" y="76" width="180" height="72" rx="8" fill="rgba(248,81,73,0.12)" stroke="#f85149"/>
+      <text x="640" y="106" text-anchor="middle" fill="#f85149" font-size="12" font-weight="700">痛点：4 个大模型同驻</text>
+      <text x="640" y="128" text-anchor="middle" fill="#c9d1d9" font-size="10.5">显存爆炸、超参难调、易崩</text>
+    `,
+    desc: "<b>RLHF + PPO（InstructGPT / ChatGPT 路线）</b>：同时维护 Policy、Reference、Reward、Critic 四个模型，显存和工程复杂度极高。"
+  },
+  dpo: {
+    svg: `
+      <rect x="50" y="74" width="175" height="74" rx="8" fill="rgba(88,166,255,0.2)" stroke="#58a6ff" stroke-width="2"/>
+      <text x="137" y="106" text-anchor="middle" fill="#e6edf3" font-size="12.5" font-weight="700">1. Policy 模型 (训练)</text>
+      <text x="137" y="126" text-anchor="middle" fill="#8b949e" font-size="10.5">直接拉高 chosen、压低 rejected</text>
+
+      <rect x="280" y="74" width="175" height="74" rx="8" fill="rgba(139,148,158,0.16)" stroke="#8b949e" stroke-dasharray="4,3"/>
+      <text x="367" y="106" text-anchor="middle" fill="#c9d1d9" font-size="12.5" font-weight="700">2. Reference (冻结)</text>
+      <text x="367" y="126" text-anchor="middle" fill="#8b949e" font-size="10.5">锚定原始概率比值</text>
+
+      <rect x="515" y="74" width="205" height="74" rx="8" fill="rgba(126,231,135,0.14)" stroke="#7ee787" stroke-width="2"/>
+      <text x="617" y="104" text-anchor="middle" fill="#7ee787" font-size="12.5" font-weight="700">直接闭式对比损失</text>
+      <text x="617" y="126" text-anchor="middle" fill="#c9d1d9" font-size="10.5">❌ 省掉 Reward 与 Critic！</text>
+    `,
+    desc: "<b>DPO（直接偏好优化）</b>：通过数学等价变换跳过奖励模型与 RL 采样，直接用离线 (好回答, 差回答) 偏好对训练，稳定如 SFT。"
+  },
+  grpo: {
+    svg: `
+      <rect x="30" y="42" width="150" height="62" rx="8" fill="rgba(88,166,255,0.2)" stroke="#58a6ff" stroke-width="2"/>
+      <text x="105" y="69" text-anchor="middle" fill="#e6edf3" font-size="12" font-weight="700">1. Policy 模型 (训练)</text>
+      <text x="105" y="87" text-anchor="middle" fill="#8b949e" font-size="10">同题采样 G 条轨迹</text>
+
+      <rect x="30" y="130" width="150" height="62" rx="8" fill="rgba(139,148,158,0.16)" stroke="#8b949e" stroke-dasharray="4,3"/>
+      <text x="105" y="157" text-anchor="middle" fill="#c9d1d9" font-size="12" font-weight="700">2. Reference (冻结)</text>
+      <text x="105" y="175" text-anchor="middle" fill="#8b949e" font-size="10">KL 约束</text>
+
+      <rect x="245" y="76" width="195" height="72" rx="8" fill="rgba(227,179,65,0.16)" stroke="#e3b341" stroke-width="2"/>
+      <text x="342" y="106" text-anchor="middle" fill="#e3b341" font-size="12" font-weight="700">规则验证器 (数学/代码单测)</text>
+      <text x="342" y="128" text-anchor="middle" fill="#c9d1d9" font-size="10.5">组内得分相对标准化</text>
+
+      <rect x="500" y="76" width="230" height="72" rx="8" fill="rgba(126,231,135,0.14)" stroke="#7ee787" stroke-width="2"/>
+      <text x="615" y="106" text-anchor="middle" fill="#7ee787" font-size="12.5" font-weight="700">DeepSeek-R1 核心引擎</text>
+      <text x="615" y="128" text-anchor="middle" fill="#c9d1d9" font-size="10.5">❌ 省掉 Critic 网络，涌现长推理！</text>
+    `,
+    desc: "<b>GRPO（DeepSeekMath / DeepSeek-R1）</b>：对同一题采样一组答案，用组内均值与标准差直接算出相对优势，省去庞大 Critic 网络，在可验证任务上威力巨大。"
+  }
+};
+
+function render(m) {
+  document.querySelectorAll("[data-m]").forEach(b => b.classList.toggle("active", b.dataset.m === m));
+  document.getElementById("alignSvg").innerHTML = INFO[m].svg;
+  document.getElementById("alignDesc").innerHTML = INFO[m].desc;
+}
+document.querySelectorAll("[data-m]").forEach(b => b.addEventListener("click", () => render(b.dataset.m)));
+render("ppo");
+</script>
+</body>
+</html>

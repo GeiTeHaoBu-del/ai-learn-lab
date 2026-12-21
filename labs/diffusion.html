@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A10 · Diffusion 扩散加噪与去噪过程</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<nav class="site-nav">
+  <div class="nav-inner">
+    <a class="brand" href="../index.html"><span class="brand-dot"></span>AI 学习工作台</a>
+    <div class="nav-links">
+      <a href="../index.html">首页</a>
+      <a href="../depth-axis.html">概念深度轴</a>
+      <a href="../timeline.html">技术时间轴</a>
+      <a class="active" href="diffusion.html">A10 扩散模型</a>
+    </div>
+  </div>
+</nav>
+
+<main class="wrap">
+  <section class="hero">
+    <div class="btn-row" style="margin-bottom:6px">
+      <span class="badge info">A10 · 生成模型</span>
+      <span class="badge">对应概念：c69 / c70</span>
+    </div>
+    <h1>Diffusion 扩散加噪 / 去噪步进演示</h1>
+    <p>拖动时间步 <code>t</code>（0 → 100），感受前向「<b>逐步往画面里掺高斯噪声</b>」，以及反向推理「<b>从一团雪花噪点里一点点雕琢出清晰图案</b>」。</p>
+  </section>
+
+  <div class="panel" style="margin-bottom:14px">
+    <div class="ctrl-group" style="margin:0">
+      <div class="ctrl-label"><span>扩散时间步 t（0=清晰原图，100=纯噪声）</span><b id="tVal">t = 0</b></div>
+      <input type="range" id="tSlider" min="0" max="100" value="0">
+    </div>
+    <div class="btn-row" style="margin-top:10px">
+      <button class="btn primary sm" id="genBtn">▶ 模拟反向生成 (t=100 → 0)</button>
+      <button class="btn sm" id="noiseBtn">模拟前向加噪 (t=0 → 100)</button>
+    </div>
+  </div>
+
+  <div class="panel" style="text-align:center">
+    <canvas id="diffCanvas" width="320" height="320" style="max-width:320px;margin:0 auto"></canvas>
+    <div id="diffMsg" style="margin-top:10px;font-size:.86rem;color:var(--muted)"></div>
+  </div>
+
+  <footer>
+    <a href="moe-router.html">← 上一个：A9 MoE 路由</a> · <a href="rlhf-dpo-grpo.html">下一个：A11 RLHF vs DPO vs GRPO →</a>
+  </footer>
+</main>
+
+<script>
+const S = 32; // 32x32 logical grid
+const baseR = new Float32Array(S*S), baseG = new Float32Array(S*S), baseB = new Float32Array(S*S);
+const noiR = new Float32Array(S*S), noiG = new Float32Array(S*S), noiB = new Float32Array(S*S);
+
+function gauss() {
+  let u = 0, v = 0;
+  while (u === 0) u = Math.random();
+  while (v === 0) v = Math.random();
+  return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+}
+
+// Draw a crisp smiley / sun icon as ground truth x_0
+for (let y = 0; y < S; y++) {
+  for (let x = 0; x < S; x++) {
+    const i = y * S + x;
+    const dx = x - 15.5, dy = y - 15.5;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    let r = 18, g = 24, b = 36; // dark bg
+    if (dist < 11.5) { r = 250; g = 195; b = 60; } // face
+    if (Math.hypot(x - 11.5, y - 12.5) < 1.8 || Math.hypot(x - 19.5, y - 12.5) < 1.8) { r = 25; g = 30; b = 45; } // eyes
+    if (dist > 5.0 && dist < 7.0 && y > 17) { r = 25; g = 30; b = 45; } // smile
+    baseR[i] = r; baseG[i] = g; baseB[i] = b;
+    noiR[i] = 128 + gauss() * 75;
+    noiG[i] = 128 + gauss() * 75;
+    noiB[i] = 128 + gauss() * 75;
+  }
+}
+
+let timer = null;
+function render() {
+  const t = +document.getElementById("tSlider").value;
+  document.getElementById("tVal").textContent = `t = ${t}`;
+  const alpha = Math.pow(t / 100, 1.35);
+  const c = document.getElementById("diffCanvas");
+  const ctx = c.getContext("2d");
+  const cell = c.width / S;
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const i = y * S + x;
+      const r = Math.max(0, Math.min(255, Math.round(baseR[i]*(1-alpha) + noiR[i]*alpha)));
+      const g = Math.max(0, Math.min(255, Math.round(baseG[i]*(1-alpha) + noiG[i]*alpha)));
+      const b = Math.max(0, Math.min(255, Math.round(baseB[i]*(1-alpha) + noiB[i]*alpha)));
+      ctx.fillStyle = `rgb(${r},${g},${b})`;
+      ctx.fillRect(x*cell, y*cell, cell, cell);
+    }
+  }
+  document.getElementById("diffMsg").textContent =
+    t > 80 ? "纯高斯噪声阶段：模型先定出大致轮廓与亮度分布。"
+    : t > 30 ? "去噪中段：五官轮廓逐步浮现（每一步预测并减去当前噪点）。"
+    : "清晰收尾：Latent Diffusion（Stable Diffusion）是在压缩隐空间里完成同样过程！";
+}
+
+document.getElementById("tSlider").addEventListener("input", render);
+document.getElementById("genBtn").addEventListener("click", () => {
+  if (timer) clearInterval(timer);
+  document.getElementById("tSlider").value = 100; render();
+  timer = setInterval(() => {
+    let t = +document.getElementById("tSlider").value - 2;
+    if (t <= 0) { t = 0; clearInterval(timer); timer = null; }
+    document.getElementById("tSlider").value = t; render();
+  }, 45);
+});
+document.getElementById("noiseBtn").addEventListener("click", () => {
+  if (timer) clearInterval(timer);
+  document.getElementById("tSlider").value = 0; render();
+  timer = setInterval(() => {
+    let t = +document.getElementById("tSlider").value + 2;
+    if (t >= 100) { t = 100; clearInterval(timer); timer = null; }
+    document.getElementById("tSlider").value = t; render();
+  }, 45);
+});
+render();
+</script>
+</body>
+</html>

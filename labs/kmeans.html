@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A5 · K-Means 聚类迭代动画</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<nav class="site-nav">
+  <div class="nav-inner">
+    <a class="brand" href="../index.html"><span class="brand-dot"></span>AI 学习工作台</a>
+    <div class="nav-links">
+      <a href="../index.html">首页</a>
+      <a href="../depth-axis.html">概念深度轴</a>
+      <a href="../timeline.html">技术时间轴</a>
+      <a class="active" href="kmeans.html">A5 K-Means</a>
+    </div>
+  </div>
+</nav>
+
+<main class="wrap">
+  <section class="hero">
+    <div class="btn-row" style="margin-bottom:6px">
+      <span class="badge info">A5 · 经典 ML</span>
+      <span class="badge">对应概念：c21</span>
+    </div>
+    <h1>K-Means 聚类迭代动画</h1>
+    <p>反复执行「<b>每个点找最近中心 → 中心挪到组内平均值</b>」，亲眼看无标签数据怎么自动收敛成 K 群。</p>
+  </section>
+
+  <div class="panel" style="margin-bottom:14px">
+    <div class="btn-row" style="justify-content:space-between">
+      <div class="btn-row">
+        <button class="btn primary sm" id="stepBtn">⏭ 单步执行</button>
+        <button class="btn sm" id="autoBtn">▶ 自动收敛</button>
+        <button class="btn sm" id="resetBtn">🔄 重新随机</button>
+      </div>
+      <div class="ctrl-group" style="margin:0;min-width:170px">
+        <div class="ctrl-label"><span>聚类数 K</span><b id="kVal">3</b></div>
+        <input type="range" id="kSlider" min="2" max="5" value="3">
+      </div>
+    </div>
+    <div id="statusMsg" style="margin-top:8px;font-size:.85rem;color:#e3b341">第 0 步：已随机放置 K 个质心，点击「单步执行」开始归组！</div>
+  </div>
+
+  <div class="panel">
+    <canvas id="kmCanvas" width="760" height="360"></canvas>
+  </div>
+
+  <footer>
+    <a href="lstm-gates.html">← 上一个：A4 LSTM</a> · <a href="decision-tree.html">下一个：A6 决策树切分 →</a>
+  </footer>
+</main>
+
+<script>
+const COLORS = ["#58a6ff", "#7ee787", "#ffa657", "#f778ba", "#d2a8ff"];
+let K = 3, pts = [], cents = [], phase = "assign", iter = 0, timer = null;
+
+function init() {
+  if (timer) { clearInterval(timer); timer = null; }
+  K = +document.getElementById("kSlider").value;
+  document.getElementById("kVal").textContent = K;
+  pts = [];
+  const trueC = [[0.24, 0.30], [0.76, 0.30], [0.50, 0.74]];
+  trueC.forEach(([cx,cy]) => {
+    for (let i = 0; i < 20; i++) {
+      pts.push({
+        x: Math.max(0.06, Math.min(0.94, cx + (Math.random()-0.5)*0.28)),
+        y: Math.max(0.08, Math.min(0.92, cy + (Math.random()-0.5)*0.28)),
+        g: -1
+      });
+    }
+  });
+  cents = Array.from({length: K}, (_, i) => ({
+    x: 0.15 + Math.random() * 0.7,
+    y: 0.15 + Math.random() * 0.7,
+    c: COLORS[i]
+  }));
+  phase = "assign"; iter = 0;
+  document.getElementById("statusMsg").textContent = "已随机放置质心，点击「单步执行」归组。";
+  draw();
+}
+
+function stepOnce() {
+  if (phase === "assign") {
+    let changed = 0;
+    pts.forEach(p => {
+      let best = 0, bd = 1e9;
+      cents.forEach((ct, i) => {
+        const d = (p.x - ct.x)**2 + (p.y - ct.y)**2;
+        if (d < bd) { bd = d; best = i; }
+      });
+      if (p.g !== best) changed++;
+      p.g = best;
+    });
+    phase = "update";
+    document.getElementById("statusMsg").textContent =
+      `第 ${iter+1} 轮 · 归组完成（${changed} 个点换组）。下一步：移动质心到组内平均。`;
+    if (changed === 0 && iter > 0) {
+      if (timer) { clearInterval(timer); timer = null; }
+      document.getElementById("statusMsg").textContent = `✓ 第 ${iter} 轮已完全收敛！没有任何点再换组。`;
+    }
+  } else {
+    cents.forEach((ct, i) => {
+      const grp = pts.filter(p => p.g === i);
+      if (grp.length) {
+        ct.x = grp.reduce((a,p)=>a+p.x,0) / grp.length;
+        ct.y = grp.reduce((a,p)=>a+p.y,0) / grp.length;
+      }
+    });
+    iter++;
+    phase = "assign";
+    document.getElementById("statusMsg").textContent =
+      `第 ${iter} 轮 · 质心已移至各组中心。下一步：重新按最近质心归组。`;
+  }
+  draw();
+}
+
+function draw() {
+  const c = document.getElementById("kmCanvas");
+  const ctx = c.getContext("2d");
+  const w = c.width, h = c.height;
+  ctx.clearRect(0, 0, w, h);
+
+  pts.forEach(p => {
+    const px = p.x * w, py = p.y * h;
+    if (p.g >= 0) {
+      const ct = cents[p.g];
+      ctx.strokeStyle = "rgba(139,148,158,0.18)";
+      ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(ct.x * w, ct.y * h); ctx.stroke();
+    }
+    ctx.beginPath(); ctx.arc(px, py, 6, 0, Math.PI * 2);
+    ctx.fillStyle = p.g >= 0 ? COLORS[p.g] : "#8b949e";
+    ctx.fill();
+  });
+
+  cents.forEach((ct, i) => {
+    const cx = ct.x * w, cy = ct.y * h;
+    ctx.fillStyle = ct.c;
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 11); ctx.lineTo(cx + 11, cy); ctx.lineTo(cx, cy + 11); ctx.lineTo(cx - 11, cy);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+  });
+}
+
+document.getElementById("stepBtn").addEventListener("click", stepOnce);
+document.getElementById("resetBtn").addEventListener("click", init);
+document.getElementById("kSlider").addEventListener("input", init);
+document.getElementById("autoBtn").addEventListener("click", () => {
+  if (timer) { clearInterval(timer); timer = null; return; }
+  timer = setInterval(stepOnce, 450);
+});
+init();
+</script>
+</body>
+</html>

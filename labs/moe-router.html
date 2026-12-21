@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A9 · MoE 稀疏专家路由分发</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<nav class="site-nav">
+  <div class="nav-inner">
+    <a class="brand" href="../index.html"><span class="brand-dot"></span>AI 学习工作台</a>
+    <div class="nav-links">
+      <a href="../index.html">首页</a>
+      <a href="../depth-axis.html">概念深度轴</a>
+      <a href="../timeline.html">技术时间轴</a>
+      <a class="active" href="moe-router.html">A9 MoE 路由</a>
+    </div>
+  </div>
+</nav>
+
+<main class="wrap">
+  <section class="hero">
+    <div class="btn-row" style="margin-bottom:6px">
+      <span class="badge info">A9 · 稀疏架构</span>
+      <span class="badge">对应概念：c61</span>
+    </div>
+    <h1>MoE（混合专家模型）稀疏路由分发</h1>
+    <p>点击不同的 Token，看门控 <b>Router</b> 怎么只挑 <b>Top-2 个专家</b> 激活计算，实现「总参数极大、单次推理超快」。</p>
+  </section>
+
+  <div class="panel" style="margin-bottom:14px">
+    <div class="btn-row" id="tokBtns" style="margin-bottom:12px"></div>
+    <svg id="moeSvg" class="diagram" viewBox="0 0 760 250"></svg>
+    <div id="moeMsg" style="margin-top:10px;font-size:.86rem;color:#7ee787"></div>
+  </div>
+
+  <footer>
+    <a href="kv-cache.html">← 上一个：A8 KV Cache</a> · <a href="diffusion.html">下一个：A10 扩散去噪 →</a>
+  </footer>
+</main>
+
+<script>
+const TOKENS = [
+  { t: "def sort(", e: [0, 3], w: [0.68, 0.32], desc: "代码语法 Token → 主要路由到「代码专家 #1」和「逻辑专家 #4」" },
+  { t: "积分∫",     e: [1, 3], w: [0.74, 0.26], desc: "数学符号 Token → 主要路由到「数学专家 #2」和「逻辑专家 #4」" },
+  { t: "李白",      e: [2, 4], w: [0.62, 0.38], desc: "文学实体 Token → 主要路由到「中文知识专家 #3」和「修辞专家 #5」" },
+  { t: "HTTP/500",  e: [0, 5], w: [0.58, 0.42], desc: "运维报错 Token → 主要路由到「代码专家 #1」和「系统工程专家 #6」" },
+];
+const EXPERTS = ["专家1: 代码", "专家2: 数学", "专家3: 人文", "专家4: 逻辑", "专家5: 修辞", "专家6: 工程"];
+let sel = 0;
+
+function render() {
+  document.querySelectorAll("#tokBtns button").forEach((b,i) => b.classList.toggle("active", i === sel));
+  const cur = TOKENS[sel];
+  let html = `
+    <rect x="30" y="95" width="120" height="58" rx="8" fill="rgba(88,166,255,0.22)" stroke="#58a6ff" stroke-width="2"/>
+    <text x="90" y="121" text-anchor="middle" fill="#e6edf3" font-size="13" font-weight="700">${cur.t}</text>
+    <text x="90" y="140" text-anchor="middle" fill="#8b949e" font-size="10">当前 Token</text>
+
+    <line x1="150" y1="124" x2="215" y2="124" stroke="#e3b341" stroke-width="2"/>
+    <rect x="215" y="88" width="130" height="72" rx="8" fill="rgba(227,179,65,0.16)" stroke="#e3b341" stroke-width="2"/>
+    <text x="280" y="120" text-anchor="middle" fill="#e3b341" font-size="12.5" font-weight="700">Router 门控</text>
+    <text x="280" y="140" text-anchor="middle" fill="#c9d1d9" font-size="10.5">只选 Top-2 激活</text>
+  `;
+
+  EXPERTS.forEach((name, i) => {
+    const rank = cur.e.indexOf(i);
+    const active = rank !== -1;
+    const y = 18 + i * 38;
+    const col = active ? "#7ee787" : "#30363d";
+    html += `<line x1="345" y1="124" x2="430" y2="${y+14}" stroke="${active?'#7ee787':'#262c36'}" stroke-width="${active?2.6:1}" ${active?'':'stroke-dasharray="4,4"'}/>`;
+    html += `<rect x="430" y="${y}" width="180" height="28" rx="6" fill="${active?'rgba(126,231,135,0.2)':'#12161c'}" stroke="${col}" stroke-width="${active?2:1}"/>`;
+    html += `<text x="520" y="${y+18}" text-anchor="middle" fill="${active?'#e6edf3':'#484f58'}" font-size="11.5">${name}${active ? ` (${(cur.w[rank]*100).toFixed(0)}%)` : ' · 休眠'}</text>`;
+    if (active) {
+      html += `<line x1="610" y1="${y+14}" x2="660" y2="124" stroke="#7ee787" stroke-width="2"/>`;
+    }
+  });
+
+  html += `
+    <rect x="660" y="96" width="80" height="56" rx="8" fill="rgba(126,231,135,0.16)" stroke="#7ee787"/>
+    <text x="700" y="128" text-anchor="middle" fill="#7ee787" font-size="11.5" font-weight="700">加权求和</text>
+  `;
+  document.getElementById("moeSvg").innerHTML = html;
+  document.getElementById("moeMsg").textContent = cur.desc + "（其余 4 个专家完全不参与此次算力消耗，但权重仍需留在显存里！）";
+}
+
+const box = document.getElementById("tokBtns");
+TOKENS.forEach((tk, i) => {
+  const b = document.createElement("button");
+  b.className = "btn sm";
+  b.textContent = `Token: ${tk.t}`;
+  b.onclick = () => { sel = i; render(); };
+  box.appendChild(b);
+});
+render();
+</script>
+</body>
+</html>

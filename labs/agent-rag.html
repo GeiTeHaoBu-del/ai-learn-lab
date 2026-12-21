@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A12 · ReAct / LangGraph / RAG 交互流程图</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<nav class="site-nav">
+  <div class="nav-inner">
+    <a class="brand" href="../index.html"><span class="brand-dot"></span>AI 学习工作台</a>
+    <div class="nav-links">
+      <a href="../index.html">首页</a>
+      <a href="../depth-axis.html">概念深度轴</a>
+      <a href="../timeline.html">技术时间轴</a>
+      <a class="active" href="agent-rag.html">A12 Agent/RAG</a>
+    </div>
+  </div>
+</nav>
+
+<main class="wrap">
+  <section class="hero">
+    <div class="btn-row" style="margin-bottom:6px">
+      <span class="badge info">A12 · 你的求职主线</span>
+      <span class="badge">对应概念：c86 / c87 / c90 / c91</span>
+    </div>
+    <h1>ReAct / LangGraph 状态机 / RAG 混合检索流程图</h1>
+    <p>切换三种生产中最常见的 Agent 架构，点击每个节点查看它的输入、输出与常见工程坑点。</p>
+  </section>
+
+  <div class="panel" style="margin-bottom:14px">
+    <div class="btn-row" style="margin-bottom:12px">
+      <button class="btn sm active" data-t="react">ReAct 工具循环</button>
+      <button class="btn sm" data-t="graph">LangGraph 有环状态机</button>
+      <button class="btn sm" data-t="rag">RAG 混合检索 + 重排</button>
+    </div>
+    <svg id="flowSvg" class="diagram" viewBox="0 0 760 200"></svg>
+    <div id="nodeDetail" style="margin-top:10px;padding:12px;border-radius:8px;background:var(--card2);border:1px solid var(--line);font-size:.86rem">点击上方任意节点查看输入/输出与坑点。</div>
+  </div>
+
+  <footer>
+    <a href="rlhf-dpo-grpo.html">← 上一个：A11 对齐对比</a> · <a href="../index.html">返回工作台首页 →</a>
+  </footer>
+</main>
+
+<script>
+const FLOWS = {
+  react: [
+    { id: "q", x: 25,  y: 70, w: 120, t: "用户问题", col: "#58a6ff", d: "<b>输入：</b>原始对话 + 历史摘要。<br><b>坑点：</b>不清理过长历史会引发 Lost in the Middle。" },
+    { id: "th", x: 185, y: 70, w: 130, t: "Thought 推理", col: "#e3b341", d: "<b>作用：</b>模型判断信息是否足够，决定要调哪个工具及参数。<br><b>坑点：</b>工具 Schema 写模糊会导致高频选错工具。" },
+    { id: "ac", x: 355, y: 70, w: 130, t: "Action 调工具", col: "#7ee787", d: "<b>输出：</b>结构化 JSON 调用参数。<br><b>坑点：</b>必须设最大步数上限与重复调用熔断。" },
+    { id: "ob", x: 525, y: 70, w: 130, t: "Observation 观察", col: "#d2a8ff", d: "<b>作用：</b>把 API/报错结果拼回上下文进入下一轮 Thought。<br><b>安全：</b>警惕返回内容里的 Prompt Injection！" },
+  ],
+  graph: [
+    { id: "s", x: 25, y: 70, w: 125, t: "显式 State", col: "#58a6ff", d: "<b>作用：</b>全局共享字典（messages、retry_count、plan），支持 Checkpoint 断点持久化。" },
+    { id: "n1", x: 190, y: 70, w: 125, t: "Node: 执行", col: "#7ee787", d: "<b>作用：</b>纯函数或 LLM 节点，读取 State 并返回增量更新。" },
+    { id: "rt", x: 355, y: 70, w: 135, t: "条件 Edge 路由", col: "#e3b341", d: "<b>作用：</b>确定性代码判断（成功→结束 / 失败且<3次→重试 / 高危→转人工）。" },
+    { id: "hi", x: 530, y: 70, w: 160, t: "HITL 人工确认闸门", col: "#f85149", d: "<b>作用：</b>在发邮件/删库/扣款前暂停图执行，等待人工点击批准后恢复。" },
+  ],
+  rag: [
+    { id: "ch", x: 20, y: 70, w: 125, t: "语义 Chunking", col: "#58a6ff", d: "<b>作用：</b>切分长文档并建双索引。<br><b>坑点：</b>切太小断上下文，切太大混噪声。" },
+    { id: "hy", x: 180, y: 70, w: 145, t: "向量 + BM25 召回", col: "#7ee787", d: "<b>作用：</b>向量懂同义词，BM25 抓精准型号/错误码，用 RRF 融合 Top-50。" },
+    { id: "rr", x: 360, y: 70, w: 135, t: "Rerank 精排", col: "#e3b341", d: "<b>作用：</b>Cross-Encoder 交叉打分挑出真正相关的 Top-5，显著压低幻觉。" },
+    { id: "gn", x: 530, y: 70, w: 160, t: "LLM 带引用作答", col: "#d2a8ff", d: "<b>输出：</b>回答 + 溯源段落编号。<br><b>评估：</b>重点盯召回率与忠实度 Faithfulness。" },
+  ]
+};
+
+let curType = "react", selNode = 0;
+function render() {
+  document.querySelectorAll("[data-t]").forEach(b => b.classList.toggle("active", b.dataset.t === curType));
+  const nodes = FLOWS[curType];
+  let html = "";
+  nodes.forEach((n, i) => {
+    if (i < nodes.length - 1) {
+      const nxt = nodes[i+1];
+      html += `<line x1="${n.x + n.w}" y1="${n.y+28}" x2="${nxt.x}" y2="${nxt.y+28}" stroke="#6e7681" stroke-width="2.2"/>`;
+    }
+    const on = i === selNode;
+    html += `<g style="cursor:pointer" data-idx="${i}">
+      <rect x="${n.x}" y="${n.y}" width="${n.w}" height="56" rx="9" fill="${on?'rgba(88,166,255,0.22)':'#161b22'}" stroke="${on?'#e3b341':n.col}" stroke-width="${on?2.8:1.8}"/>
+      <text x="${n.x + n.w/2}" y="${n.y+33}" text-anchor="middle" fill="#e6edf3" font-size="12" font-weight="700">${n.t}</text>
+    </g>`;
+  });
+  if (curType === "react") {
+    html += `<path d="M 590 126 Q 385 182 250 126" fill="none" stroke="#d2a8ff" stroke-width="1.8" stroke-dasharray="5,4"/>`;
+    html += `<text x="420" y="172" text-anchor="middle" fill="#d2a8ff" font-size="10.5">循环直到信息充足（需设最大步数熔断）</text>`;
+  } else if (curType === "graph") {
+    html += `<path d="M 422 126 Q 335 178 252 126" fill="none" stroke="#e3b341" stroke-width="1.8" stroke-dasharray="5,4"/>`;
+    html += `<text x="338" y="172" text-anchor="middle" fill="#e3b341" font-size="10.5">失败 &lt; 3 次则回环重试</text>`;
+  }
+
+  const svg = document.getElementById("flowSvg");
+  svg.innerHTML = html;
+  svg.querySelectorAll("[data-idx]").forEach(g => {
+    g.addEventListener("click", () => { selNode = +g.dataset.idx; render(); });
+  });
+  document.getElementById("nodeDetail").innerHTML = nodes[selNode].d;
+}
+
+document.querySelectorAll("[data-t]").forEach(b => {
+  b.addEventListener("click", () => { curType = b.dataset.t; selNode = 0; render(); });
+});
+render();
+</script>
+</body>
+</html>

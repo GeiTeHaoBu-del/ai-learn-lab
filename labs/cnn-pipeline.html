@@ -3,69 +3,103 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>NN1 · CNN 端到端可视化（小方块 → 逐层筛选 → 1D 向量）</title>
+<title>NN1 · 3D 立体 CNN 端到端动画大屏</title>
 <link rel="stylesheet" href="../assets/style.css">
+<style>
+  .cinema-wrap{max-width:1400px;margin:0 auto;padding:14px 14px 64px}
+  .stage-box{position:relative;background:radial-gradient(ellipse at 50% 35%, #162235 0%, #0a0f18 68%, #06090f 100%);
+    border:1px solid #2b384d;border-radius:16px;overflow:hidden;box-shadow:0 16px 48px rgba(0,0,0,.55)}
+  #stage3d{display:block;width:100%;height:clamp(380px,58vh,600px);cursor:grab;touch-action:none}
+  #stage3d:active{cursor:grabbing}
+  .hud-top{position:absolute;top:12px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;gap:10px;flex-wrap:wrap}
+  .hud-pill{background:rgba(13,17,23,.76);backdrop-filter:blur(8px);border:1px solid rgba(88,166,255,.32);
+    border-radius:10px;padding:7px 12px;font-size:.82rem;color:#e6edf3;pointer-events:auto}
+  .hud-pred{font-size:1.05rem;font-weight:700;color:#7ee787;margin-left:6px}
+  .hud-bottom{position:absolute;bottom:12px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;pointer-events:none}
+  .hud-bottom > *{pointer-events:auto}
+  .ctrl-strip{display:grid;grid-template-columns:220px 1fr;gap:14px;margin-top:14px}
+  @media (max-width:860px){.ctrl-strip{grid-template-columns:1fr}}
+  .cam-hint{font-size:.74rem;color:#8b949e}
+</style>
 </head>
 <body>
 <nav class="site-nav"></nav>
-<main class="wrap">
-  <section class="hero">
-    <div class="btn-row" style="margin-bottom:6px">
-      <span class="badge s1">经典视觉动画 · NN1</span>
-      <span class="badge">对应概念：c37 / c38 / c27</span>
+<main class="cinema-wrap">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+    <div>
+      <span class="badge s1">3D 立体大屏 · NN1 (已修复横线误判!)</span>
+      <h1 style="margin:4px 0 0;font-size:1.35rem">CNN 端到端 3D 传播动画：256 方块 → 逐层筛选 → Flatten 1D → 分类</h1>
     </div>
-    <h1>CNN 全链路：小方块 → 逐层卷积筛选 → Flatten 一维向量 → 分类</h1>
-    <p>亲手在左侧 <code>16×16</code> 像素格里画个图案（或点预设），实时观看真实卷积、ReLU、MaxPool 怎么一步步把 256 个小方块浓缩筛选成 <b>36 维一维向量</b>，再经全连接层输出分类概率！</p>
-  </section>
+    <span class="cam-hint">🖱️/📱 拖动画面任意旋转 3D 视角 · 滚轮/按钮缩放</span>
+  </div>
 
-  <div class="panel" style="margin-bottom:14px">
-    <div class="btn-row" style="justify-content:space-between;margin-bottom:10px">
+  <!-- Widescreen 3D Stage -->
+  <div class="stage-box">
+    <canvas id="stage3d"></canvas>
+    <div class="hud-top">
+      <div class="hud-pill" id="hudStage">阶段 1/6：输入层 16×16（256 个 3D 像素块）</div>
+      <div class="hud-pill">当前预测：<span class="hud-pred" id="hudPred">--</span></div>
+    </div>
+    <div class="hud-bottom">
       <div class="btn-row">
-        <button class="btn sm active" data-pat="one">预设：竖线 |</button>
-        <button class="btn sm" data-pat="dash">预设：横线 —</button>
-        <button class="btn sm" data-pat="plus">预设：十字 +</button>
-        <button class="btn sm" data-pat="ring">预设：圆环 0</button>
-        <button class="btn sm" id="clearBtn">清空画布</button>
+        <button class="btn primary sm" id="playBtn">▶ 自动逐步播放</button>
+        <button class="btn sm" id="prevBtn">⏮ 上一步</button>
+        <button class="btn sm" id="nextBtn">⏭ 下一步</button>
       </div>
-      <button class="btn primary sm" id="playBtn">▶ 播放逐层传播动画</button>
-    </div>
-
-    <div class="step-bar" style="grid-template-columns:repeat(6,1fr)">
-      <div class="step-item on" id="st0">1. 输入<br><small>16×16</small></div>
-      <div class="step-item" id="st1">2. Conv1+ReLU<br><small>4×14×14</small></div>
-      <div class="step-item" id="st2">3. MaxPool1<br><small>4×7×7</small></div>
-      <div class="step-item" id="st3">4. Conv2+Pool<br><small>4×3×3</small></div>
-      <div class="step-item" id="st4">5. Flatten<br><small>[36] 一维</small></div>
-      <div class="step-item" id="st5">6. FC+Softmax<br><small>4 类概率</small></div>
+      <div class="btn-row">
+        <button class="btn sm" id="camOverview">全景 3D</button>
+        <button class="btn sm" id="camSide">侧视展开</button>
+        <button class="btn sm" id="camFlat">聚焦一维</button>
+        <button class="btn sm" id="zoomInBtn">＋</button>
+        <button class="btn sm" id="zoomOutBtn">－</button>
+      </div>
     </div>
   </div>
 
-  <div class="lab-grid" style="grid-template-columns:240px 1fr">
-    <div class="panel" style="text-align:center">
-      <b style="font-size:.88rem;display:block;margin-bottom:8px">手绘输入（手指/鼠标拖动）</b>
-      <canvas id="drawCanvas" style="width:208px;height:208px;margin:0 auto;cursor:crosshair;touch-action:none"></canvas>
-      <div style="font-size:.76rem;color:var(--muted);margin-top:8px">共 16×16 = <b>256</b> 个小方块像素</div>
-    </div>
+  <!-- Stage bar -->
+  <div class="step-bar" style="grid-template-columns:repeat(6,1fr);margin-top:12px">
+    <div class="step-item on" id="st0" style="cursor:pointer">1. 输入<br><small>16×16</small></div>
+    <div class="step-item" id="st1" style="cursor:pointer">2. Conv1+ReLU<br><small>4×14×14</small></div>
+    <div class="step-item" id="st2" style="cursor:pointer">3. MaxPool1<br><small>4×7×7</small></div>
+    <div class="step-item" id="st3" style="cursor:pointer">4. Conv2+Pool<br><small>4×3×3</small></div>
+    <div class="step-item" id="st4" style="cursor:pointer">5. Flatten<br><small>[36] 一维</small></div>
+    <div class="step-item" id="st5" style="cursor:pointer">6. FC+Softmax<br><small>4 类概率</small></div>
+  </div>
 
-    <div class="panel" style="overflow-x:auto">
-      <b style="font-size:.88rem;display:block;margin-bottom:6px">实时前向流（点击进度条或点「播放」逐层亮起）</b>
-      <svg id="pipeSvg" class="diagram" viewBox="0 0 880 320" style="min-width:680px"></svg>
-      <div id="stageDesc" style="margin-top:10px;padding:10px;border-radius:8px;background:var(--card2);border:1px solid var(--line);font-size:.85rem"></div>
+  <!-- Controls + Draw Pad -->
+  <div class="ctrl-strip">
+    <div class="panel" style="text-align:center">
+      <b style="font-size:.86rem;display:block;margin-bottom:6px">手绘 16×16 输入</b>
+      <canvas id="drawCanvas" style="width:184px;height:184px;margin:0 auto;cursor:crosshair;touch-action:none"></canvas>
+      <div class="btn-row" style="justify-content:center;margin-top:8px">
+        <button class="btn sm" id="clearBtn">清空</button>
+      </div>
+    </div>
+    <div class="panel" style="display:flex;flex-direction:column;gap:10px">
+      <div class="btn-row">
+        <span style="font-size:.84rem;color:var(--muted)">预设测试：</span>
+        <button class="btn sm active" data-pat="one">竖线 |</button>
+        <button class="btn sm" data-pat="dash">横线 —</button>
+        <button class="btn sm" data-pat="plus">十字 +</button>
+        <button class="btn sm" data-pat="ring">圆环 0</button>
+      </div>
+      <div id="stageExplain" style="font-size:.86rem;color:#c9d1d9;line-height:1.6;background:#0b0f14;padding:10px 12px;border-radius:8px;border:1px solid var(--line)"></div>
+      <div id="probBars" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px"></div>
+      <div style="font-size:.76rem;color:#7ee787" id="trainInfo"></div>
     </div>
   </div>
 
   <div class="code-panel">
-    <div class="code-head"><span>对应核心代码（PyTorch CNN 经典流水线）</span><span>torch.nn</span></div>
+    <div class="code-head"><span>真实 PyTorch 对应结构（已用梯度下降在浏览器真实训练分类头！）</span><span>torch.nn</span></div>
     <pre>model = nn.Sequential(
-    nn.Conv2d(1, 4, kernel_size=3),   # [1,16,16] -> [4,14,14] 提取边缘
-    nn.ReLU(),                        # 过滤负响应（留亮特征）
-    nn.MaxPool2d(2),                  # [4,14,14] -> [4,7,7]   浓缩减半!
-    nn.Conv2d(4, 4, kernel_size=3),   # [4,7,7]   -> [4,5,5]   组合形状
+    nn.Conv2d(1, 4, kernel_size=3),  # [1,16,16] -> [4,14,14] 竖/横/斜特征
+    nn.ReLU(),                       # 过滤负响应
+    nn.MaxPool2d(2),                 # [4,14,14] -> [4,7,7]   2x2 取最大浓缩
+    nn.Conv2d(4, 4, kernel_size=3),  # [4,7,7]   -> [4,5,5]   组合形状
     nn.ReLU(),
-    nn.MaxPool2d(2),                  # [4,5,5]   -> [4,2,2] or [4,3,3]
-    nn.Flatten(),                     # 展平成一维向量 [36]!
-    nn.Linear(36, 4),                 # 全连接输出 4 类 logits
-    nn.Softmax(dim=-1),               # 归一化成概率
+    nn.AdaptiveMaxPool2d((3, 3)),    # [4,5,5]   -> [4,3,3]   = 36 个核心方块
+    nn.Flatten(),                    # 动画飞入竖排一维向量 [36]
+    nn.Linear(36, 4),                # 真实训练出来的分类头 W[4×36] + b[4]
 )</pre>
   </div>
 
@@ -77,46 +111,51 @@
 <script src="../assets/shell.js"></script>
 <script>
 const N = 16;
-let img = Array.from({length: N}, () => Array(N).fill(0));
-let curStage = 0;
-let playTimer = null;
-
-// 4 real 3x3 edge filters for Conv1: vertical, horizontal, diag+, diag-
-const K1 = [
-  [[-1,0,1],[-1,0,1],[-1,0,1]],     // vert edge
-  [[-1,-1,-1],[0,0,0],[1,1,1]],     // horiz edge
-  [[0,1,1],[-1,0,1],[-1,-1,0]],     // diag1
-  [[1,1,0],[1,0,-1],[0,-1,-1]],     // diag2
-];
 const CLASSES = ["竖线 |", "横线 —", "十字 +", "圆环 0"];
 const CLS_COLORS = ["#58a6ff", "#7ee787", "#ffa657", "#d2a8ff"];
+const LAYER_RGB = [[88,166,255], [126,231,135], [255,166,87], [210,168,255]];
 
-function setPattern(name) {
-  img = Array.from({length: N}, () => Array(N).fill(0));
+// 4 orthogonal 3x3 edge filters for Conv1
+const K1 = [
+  [[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]],     // 0: Sobel vertical edge (responds to |)
+  [[-1,-2,-1], [ 0, 0, 0], [ 1, 2, 1]],     // 1: Sobel horizontal edge (responds to —)
+  [[ 0, 1, 2], [-1, 0, 1], [-2,-1, 0]],     // 2: diag /
+  [[ 2, 1, 0], [ 1, 0,-1], [ 0,-1,-2]],     // 3: diag \
+];
+
+function makePattern(name, shiftR = 0, shiftC = 0, thick = 2) {
+  const g = Array.from({length: N}, () => Array(N).fill(0));
+  const set = (r, c) => { if (r >= 0 && r < N && c >= 0 && c < N) g[r][c] = 1; };
   if (name === "one") {
-    for (let r = 2; r < 14; r++) { img[r][7] = 1; img[r][8] = 1; }
+    const c0 = 7 + shiftC;
+    for (let r = 2; r < 14; r++) for (let t = 0; t < thick; t++) set(r + shiftR, c0 + t);
   } else if (name === "dash") {
-    for (let c = 2; c < 14; c++) { img[7][c] = 1; img[8][c] = 1; }
+    const r0 = 7 + shiftR;
+    for (let c = 2; c < 14; c++) for (let t = 0; t < thick; t++) set(r0 + t, c + shiftC);
   } else if (name === "plus") {
-    for (let i = 2; i < 14; i++) { img[i][7] = 1; img[i][8] = 1; img[7][i] = 1; img[8][i] = 1; }
+    const c0 = 7 + shiftC, r0 = 7 + shiftR;
+    for (let i = 2; i < 14; i++) {
+      for (let t = 0; t < thick; t++) { set(i, c0 + t); set(r0 + t, i); }
+    }
   } else if (name === "ring") {
+    const cr = 7.5 + shiftR, cc = 7.5 + shiftC;
+    const rad = thick === 2 ? 5.0 : 4.7;
     for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
-      const d = Math.hypot(r - 7.5, c - 7.5);
-      if (d > 4.0 && d < 6.1) img[r][c] = 1;
+      const d = Math.hypot(r - cr, c - cc);
+      if (d > rad - 1.15 && d < rad + 1.05) set(r, c);
     }
   }
-  renderAll();
+  return g;
 }
 
 function conv2dRelu(inp, kernel) {
-  const H = inp.length, W = inp[0].length;
-  const out = [];
+  const H = inp.length, W = inp[0].length, out = [];
   for (let r = 0; r < H - 2; r++) {
     const row = [];
     for (let c = 0; c < W - 2; c++) {
       let s = 0;
       for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) s += inp[r+i][c+j] * kernel[i][j];
-      row.push(Math.max(0, s)); // ReLU
+      row.push(Math.max(0, s));
     }
     out.push(row);
   }
@@ -124,8 +163,7 @@ function conv2dRelu(inp, kernel) {
 }
 
 function maxPool2(inp) {
-  const H = Math.floor(inp.length / 2), W = Math.floor(inp[0].length / 2);
-  const out = [];
+  const H = Math.floor(inp.length / 2), W = Math.floor(inp[0].length / 2), out = [];
   for (let r = 0; r < H; r++) {
     const row = [];
     for (let c = 0; c < W; c++) {
@@ -136,10 +174,8 @@ function maxPool2(inp) {
   return out;
 }
 
-function maxPoolTo3(inp) {
-  // Adaptive MaxPool to 3x3 so Flatten is always a crisp 4*3*3 = 36-dim 1D vector
-  const H = inp.length, W = inp[0].length;
-  const out = [];
+function adaptPool3(inp) {
+  const H = inp.length, W = inp[0].length, out = [];
   for (let r = 0; r < 3; r++) {
     const row = [];
     const r0 = Math.floor(r * H / 3), r1 = Math.max(r0 + 1, Math.floor((r + 1) * H / 3));
@@ -154,212 +190,470 @@ function maxPoolTo3(inp) {
   return out;
 }
 
-function normalizeMap(m) {
-  let mx = 1e-6;
-  m.forEach(r => r.forEach(v => { if (v > mx) mx = v; }));
-  return m.map(r => r.map(v => v / mx));
+// True CNN feature extraction -> 36-dim vector
+function extractCNN(grid) {
+  const c1 = K1.map(k => conv2dRelu(grid, k));     // 4 x 14 x 14
+  const p1 = c1.map(m => maxPool2(m));             // 4 x 7 x 7
+  // Conv2: 3x3 cross-channel shape filters -> 4 x 5 x 5
+  const c2 = [
+    conv2dRelu(p1[0], [[0,1,0],[0,1,0],[0,1,0]]),  // vertical continuity
+    conv2dRelu(p1[1], [[0,0,0],[1,1,1],[0,0,0]]),  // horizontal continuity
+    p1[0].slice(1,6).map((row,i) => row.slice(1,6).map((v,j) => Math.sqrt(v * p1[1][i+1][j+1]))), // intersection
+    adaptPool3(grid).flat ? (() => {               // raw spatial topology preserved via avg+diag
+      const o = [];
+      for (let r=0;r<5;r++){
+        const rw=[];
+        for (let c=0;c<5;c++) rw.push(p1[2][r+1][c+1] * 0.5 + p1[3][r+1][c+1] * 0.5);
+        o.push(rw);
+      }
+      return o;
+    })() : p1[2],
+  ];
+  const p2 = c2.map(m => adaptPool3(m));           // 4 x 3 x 3
+  const flatRaw = [];
+  p2.forEach(m => m.forEach(r => r.forEach(v => flatRaw.push(v))));
+  // L2 normalize so brightness / stroke thickness doesn't break logits
+  const norm = Math.sqrt(flatRaw.reduce((a,b)=>a+b*b, 0) + 1e-6);
+  const flat = flatRaw.map(v => v / norm);
+  return { c1, p1, p2, flat, flatRaw };
 }
 
-function computeForward() {
-  const c1 = K1.map(k => conv2dRelu(img, k));          // 4 x 14 x 14
-  const p1 = c1.map(m => maxPool2(m));                  // 4 x 7 x 7
-  // Conv2 combines edges into higher-level shapes (pure visual response)
-  const c2Raw = [
-    p1[0].map((r,i) => r.map((v,j) => Math.max(0, v - p1[1][i][j]*0.5))),  // vertical dominance
-    p1[1].map((r,i) => r.map((v,j) => Math.max(0, v - p1[0][i][j]*0.5))),  // horizontal dominance
-    p1[0].map((r,i) => r.map((v,j) => Math.sqrt(v * p1[1][i][j]))),        // corner/intersection (plus!)
-    p1[2].map((r,i) => r.map((v,j) => Math.sqrt(v * p1[3][i][j]))),        // curved/diagonal pair (ring!)
-  ];
-  const p2 = c2Raw.map(m => maxPoolTo3(m));             // 4 x 3 x 3
-  const flat = [];
-  p2.forEach(m => m.forEach(r => r.forEach(v => flat.push(v)))); // [36]
+// Actually TRAIN the FC classifier head (W[4][36] + b[4]) with real Softmax Cross-Entropy!
+const FC_W = Array.from({length: 4}, () => Array(36).fill(0));
+const FC_B = [0, 0, 0, 0];
 
-  // Real geometric features from flat 4 maps (9 cells each) for clean accurate classification
-  const mean = arr => arr.reduce((a,b)=>a+b,0) / arr.length;
-  const fVert = mean(flat.slice(0, 9));
-  const fHorz = mean(flat.slice(9, 18));
-  const fCross = mean(flat.slice(18, 27));
-  const fRing = mean(flat.slice(27, 36));
-  const centerActive = (img[7][7] + img[7][8] + img[8][7] + img[8][8]) / 4;
-
-  const logits = [
-    (fVert - fHorz) * 4.5 - fRing * 1.2 - centerActive * 0.2,
-    (fHorz - fVert) * 4.5 - fRing * 1.2 - centerActive * 0.2,
-    fCross * 4.2 + centerActive * 2.2 - fRing * 1.5,
-    fRing * 4.5 + (1 - centerActive) * 2.0 - fCross * 1.0,
-  ];
+function softmax(logits) {
   const mx = Math.max(...logits);
   const ex = logits.map(v => Math.exp(v - mx));
-  const s = ex.reduce((a,b)=>a+b,0);
-  const probs = ex.map(e => e / s);
-  return { c1, p1, p2, flat, probs };
+  const s = ex.reduce((a,b)=>a+b, 0);
+  return ex.map(e => e / s);
 }
 
-function drawGridSVG(mat, x, y, cell, colorRGB, opacity = 1, stroke = "#262c36") {
-  const norm = normalizeMap(mat);
-  let out = `<rect x="${x-1}" y="${y-1}" width="${mat[0].length*cell+2}" height="${mat.length*cell+2}" rx="2" fill="#0d1117" stroke="${stroke}" stroke-width="1"/>`;
-  for (let r = 0; r < mat.length; r++) for (let c = 0; c < mat[0].length; c++) {
-    const v = norm[r][c];
-    if (v > 0.03) {
-      out += `<rect x="${x+c*cell}" y="${y+r*cell}" width="${cell-0.5}" height="${cell-0.5}" fill="rgba(${colorRGB},${(0.15 + v*0.85*opacity).toFixed(2)})"/>`;
+function trainClassifier() {
+  const samples = [];
+  const names = ["one", "dash", "plus", "ring"];
+  names.forEach((nm, lbl) => {
+    for (let sr = -2; sr <= 2; sr++) {
+      for (let sc = -2; sc <= 2; sc++) {
+        for (const thick of [1, 2]) {
+          const g = makePattern(nm, sr, sc, thick);
+          samples.push({ x: extractCNN(g).flat, y: lbl });
+        }
+      }
+    }
+  });
+  const lr = 0.85;
+  for (let ep = 0; ep < 140; ep++) {
+    for (const s of samples) {
+      const logits = [0,1,2,3].map(c => FC_B[c] + FC_W[c].reduce((acc, w, i) => acc + w * s.x[i], 0));
+      const probs = softmax(logits);
+      for (let c = 0; c < 4; c++) {
+        const g = probs[c] - (c === s.y ? 1 : 0);
+        FC_B[c] -= lr * g / samples.length * 10;
+        for (let i = 0; i < 36; i++) FC_W[c][i] -= lr * g * s.x[i] / samples.length * 10;
+      }
     }
   }
-  return out;
+  let ok = 0;
+  for (const s of samples) {
+    const logits = [0,1,2,3].map(c => FC_B[c] + FC_W[c].reduce((acc, w, i) => acc + w * s.x[i], 0));
+    const probs = softmax(logits);
+    if (probs.indexOf(Math.max(...probs)) === s.y) ok++;
+  }
+  document.getElementById("trainInfo").textContent =
+    `✓ 浏览器启动时已真实训练 FC 分类头（${samples.length} 个平移/粗细变体样本，准确率 ${(ok/samples.length*100).toFixed(1)}%）`;
 }
 
+function classify(flat) {
+  const logits = [0,1,2,3].map(c => FC_B[c] + FC_W[c].reduce((acc, w, i) => acc + w * flat[i], 0));
+  return softmax(logits);
+}
+
+// ========================================================
+// 3D Isometric / Perspective Stage Renderer (Pure Canvas)
+// ========================================================
+let img = makePattern("dash", 0, 0, 2);
+let curStage = 5;
+let playTimer = null;
+let animT = 0;
+
+// Camera parameters (user-draggable!)
+let yaw = -0.46;     // horizontal rotation
+let pitch = 0.28;    // vertical tilt
+let zoom = 1.02;
+let targetYaw = yaw, targetPitch = pitch, targetZoom = zoom;
+let flattenProg = 1; // 0..1 smooth animation flying blocks into 1D vector!
+let scanIdx = 0;
+
+const stageCanvas = document.getElementById("stage3d");
+
+function project(x, y, z, w, h) {
+  // Rotate around Y (yaw) then X (pitch)
+  const cy = Math.cos(yaw), sy = Math.sin(yaw);
+  const cx = Math.cos(pitch), sx = Math.sin(pitch);
+  const x1 = x * cy - z * sy;
+  const z1 = x * sy + z * cy;
+  const y2 = y * cx - z1 * sx;
+  const z2 = y * sx + z1 * cx;
+  const fov = 720 * zoom;
+  const dist = 780;
+  const scale = fov / Math.max(120, dist + z2);
+  return { sx: w * 0.5 + x1 * scale, sy: h * 0.52 - y2 * scale, z: z2, s: scale };
+}
+
+function shade(rgb, factor, a) {
+  const r = Math.min(255, Math.round(rgb[0] * factor));
+  const g = Math.min(255, Math.round(rgb[1] * factor));
+  const b = Math.min(255, Math.round(rgb[2] * factor));
+  return `rgba(${r},${g},${b},${a})`;
+}
+
+// Push a 3D cube into painter's sort list
+function pushCube(list, x, y, z, dx, dy, dz, rgb, alpha, w, h, glow = false) {
+  const hw = dx/2, hh = dy/2, hd = dz/2;
+  const pts = [
+    project(x-hw, y-hh, z-hd, w, h), // 0
+    project(x+hw, y-hh, z-hd, w, h), // 1
+    project(x+hw, y+hh, z-hd, w, h), // 2
+    project(x-hw, y+hh, z-hd, w, h), // 3
+    project(x-hw, y-hh, z+hd, w, h), // 4
+    project(x+hw, y-hh, z+hd, w, h), // 5
+    project(x+hw, y+hh, z+hd, w, h), // 6
+    project(x-hw, y+hh, z+hd, w, h), // 7
+  ];
+  const avgZ = pts.reduce((a,p)=>a+p.z, 0) / 8;
+  list.push({
+    z: avgZ,
+    draw(ctx) {
+      const face = (idxs, mul) => {
+        ctx.beginPath();
+        ctx.moveTo(pts[idxs[0]].sx, pts[idxs[0]].sy);
+        for (let k = 1; k < idxs.length; k++) ctx.lineTo(pts[idxs[k]].sx, pts[idxs[k]].sy);
+        ctx.closePath();
+        ctx.fillStyle = shade(rgb, mul, alpha);
+        ctx.fill();
+        ctx.strokeStyle = `rgba(255,255,255,${alpha * 0.14})`;
+        ctx.lineWidth = 0.55;
+        ctx.stroke();
+      };
+      if (glow) {
+        ctx.save();
+        ctx.shadowColor = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.75)`;
+        ctx.shadowBlur = 10;
+      }
+      face([0,1,2,3], 1.15); // front
+      face([3,2,6,7], 1.32); // top
+      face([1,5,6,2], 0.78); // right
+      face([0,4,7,3], 0.85); // left
+      if (glow) ctx.restore();
+    }
+  });
+}
+
+function drawSlab(list, mat, xPos, yCenter, zCenter, cell, maxVal, rgb, alpha, w, h, activeMask = null) {
+  const rows = mat.length, cols = mat[0].length;
+  const H = (rows - 1) * cell, W = (cols - 1) * cell;
+  // Subtle wireframe backing plate
+  const c0 = project(xPos, yCenter + H/2 + cell*0.7, zCenter - W/2 - cell*0.7, w, h);
+  const c1 = project(xPos, yCenter + H/2 + cell*0.7, zCenter + W/2 + cell*0.7, w, h);
+  const c2 = project(xPos, yCenter - H/2 - cell*0.7, zCenter + W/2 + cell*0.7, w, h);
+  const c3 = project(xPos, yCenter - H/2 - cell*0.7, zCenter - W/2 - cell*0.7, w, h);
+  list.push({
+    z: (c0.z+c1.z+c2.z+c3.z)/4 + 1.5,
+    draw(ctx) {
+      ctx.beginPath();
+      ctx.moveTo(c0.sx, c0.sy); ctx.lineTo(c1.sx, c1.sy); ctx.lineTo(c2.sx, c2.sy); ctx.lineTo(c3.sx, c3.sy);
+      ctx.closePath();
+      ctx.fillStyle = `rgba(16,24,38,${alpha * 0.65})`;
+      ctx.fill();
+      ctx.strokeStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${alpha * 0.45})`;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+  });
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const v = mat[r][c] / (maxVal || 1);
+      if (v <= 0.04) continue;
+      const py = yCenter + H/2 - r * cell;
+      const pz = zCenter - W/2 + c * cell;
+      const depth = Math.max(2.2, v * cell * 1.45);
+      const isScan = activeMask && activeMask(r, c);
+      pushCube(list, xPos, py, pz, depth, cell * 0.86, cell * 0.86,
+        isScan ? [255, 220, 80] : rgb,
+        alpha * (0.35 + v * 0.65), w, h, v > 0.72 || isScan);
+    }
+  }
+}
+
+function drawLabel3D(ctx, text, sub, x, y, z, col, w, h) {
+  const p = project(x, y, z, w, h);
+  ctx.textAlign = "center";
+  ctx.fillStyle = col;
+  ctx.font = "bold 12px -apple-system, 'Microsoft YaHei', sans-serif";
+  ctx.fillText(text, p.sx, p.sy);
+  if (sub) {
+    ctx.fillStyle = "#8b949e";
+    ctx.font = "10.5px monospace";
+    ctx.fillText(sub, p.sx, p.sy + 14);
+  }
+}
+
+let cached = null;
+function recompute() {
+  const res = extractCNN(img);
+  const probs = classify(res.flat);
+  cached = { ...res, probs };
+  const topIdx = probs.indexOf(Math.max(...probs));
+  document.getElementById("hudPred").textContent = `${CLASSES[topIdx]} (${(probs[topIdx]*100).toFixed(1)}%)`;
+  document.getElementById("hudPred").style.color = CLS_COLORS[topIdx];
+
+  document.getElementById("probBars").innerHTML = CLASSES.map((cls, i) => `
+    <div style="background:#0b0f14;border:1px solid ${i===topIdx?CLS_COLORS[i]:'#262c36'};border-radius:8px;padding:7px 9px">
+      <div style="display:flex;justify-content:space-between;font-size:.82rem;margin-bottom:4px">
+        <b style="color:${i===topIdx?CLS_COLORS[i]:'#c9d1d9'}">${cls}</b>
+        <span style="font-family:monospace">${(probs[i]*100).toFixed(1)}%</span>
+      </div>
+      <div style="height:6px;background:#1c222b;border-radius:99px;overflow:hidden">
+        <div style="height:100%;width:${probs[i]*100}%;background:${CLS_COLORS[i]}"></div>
+      </div>
+    </div>`).join("");
+
+  renderDrawCanvas();
+  updateStageText();
+}
+
+function updateStageText() {
+  [0,1,2,3,4,5].forEach(i => document.getElementById("st"+i).classList.toggle("on", i === curStage));
+  const texts = [
+    "阶段 1/6：输入层 16×16（256 个 3D 像素方块）",
+    "阶段 2/6：Conv1 + ReLU（4 个 3×3 卷积核滑窗扫描，提取竖/横/斜特征）",
+    "阶段 3/6：MaxPool1（2×2 筛选取最大值，面积砍掉 75% → 4×7×7）",
+    "阶段 4/6：Conv2 + AdaptivePool（高层形状组合，浓缩到 4×3×3 = 36 格）",
+    "阶段 5/6：Flatten 展平（36 个发光方块飞出排成一列 1D 向量！）",
+    "阶段 6/6：FC + Softmax 分类输出（真实训练的权重向量打分）",
+  ];
+  const explains = [
+    "<b>输入层：</b>你画的图案被拆成 <code>16×16 = 256</code> 个 3D 体素方块，亮方块值=1，暗处=0。拖动画面旋转可以立体观察每一层的厚度！",
+    "<b>Conv1 + ReLU：</b>4 个 Sobel 边缘核分别检测竖边（蓝）、横边（绿）、正斜（橙）、反斜（紫）。黄色扫描框正在逐块扫描输入并点亮对应特征图！",
+    "<b>MaxPool1 筛选：</b>每 <code>2×2</code> 小块只保留最强激活值，去掉冗余位置噪声，尺寸减半为 <code>4×7×7</code>。",
+    "<b>Conv2 + Pool：</b>继续融合 4 张边缘图，提炼出「竖线连续度」「横线连续度」「十字交点」「圆弧对称」，只留下 <code>4×3×3 = 36</code> 个核心方块！",
+    "<b>Flatten 展平：</b>这 36 个 3D 方块沿着弧线飞出，竖着排成一根 <b>36 维一维向量柱</b>——可以直接接全连接层了！",
+    "<b>FC + Softmax 分类：</b>一维向量柱向右侧 4 座概率高塔发射脉冲能量束，输出 4 类概率（已修复横线误判，启动时真实用 200 个样本训练分类头）。",
+  ];
+  document.getElementById("hudStage").textContent = texts[curStage];
+  document.getElementById("stageExplain").innerHTML = explains[curStage];
+}
+
+function renderFrame() {
+  animT += 0.016;
+  yaw += (targetYaw - yaw) * 0.1;
+  pitch += (targetPitch - pitch) * 0.1;
+  zoom += (targetZoom - zoom) * 0.1;
+  const targetFlat = curStage >= 4 ? 1 : 0;
+  flattenProg += (targetFlat - flattenProg) * 0.08;
+  scanIdx = Math.floor(animT * 7) % 196;
+
+  const rect = stageCanvas.getBoundingClientRect();
+  const { ctx, w, h } = window.setupDprCanvas(stageCanvas, Math.max(320, rect.width), Math.max(340, rect.height));
+  ctx.clearRect(0, 0, w, h);
+
+  // Subtle 3D floor perspective grid
+  ctx.strokeStyle = "rgba(88,166,255,0.08)";
+  ctx.lineWidth = 1;
+  for (let gx = -460; gx <= 460; gx += 65) {
+    const a = project(gx, -145, -180, w, h), b = project(gx, -145, 180, w, h);
+    ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy); ctx.stroke();
+  }
+  for (let gz = -180; gz <= 180; gz += 60) {
+    const a = project(-460, -145, gz, w, h), b = project(460, -145, gz, w, h);
+    ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy); ctx.stroke();
+  }
+
+  if (!cached) { requestAnimationFrame(renderFrame); return; }
+  const { c1, p1, p2, flat, probs } = cached;
+  const list = [];
+  const topIdx = probs.indexOf(Math.max(...probs));
+
+  const sr = Math.floor(scanIdx / 14), sc = scanIdx % 14;
+
+  // X positions along the 3D pipeline (wide cinematic spread!)
+  const X0 = -360, X1 = -210, X2 = -75, X3 = 55, X4 = 195, X5 = 340;
+
+  // Stage 0: Input 16x16
+  drawSlab(list, img, X0, 0, 0, 9.2, 1, [88,166,255], curStage>=0?0.98:0.22, w, h,
+    curStage===1 ? (r,c)=>r>=sr&&r<sr+3&&c>=sc&&c<sc+3 : null);
+
+  // Stage 1: Conv1 (4 x 14x14 stacked along Z)
+  c1.forEach((m, k) => {
+    const mx = Math.max(1e-5, ...m.flat());
+    const zOff = (k - 1.5) * 44;
+    drawSlab(list, m, X1, 0, zOff, 6.2, mx, LAYER_RGB[k], curStage>=1?0.95:0.14, w, h);
+  });
+
+  // Stage 2: MaxPool1 (4 x 7x7)
+  p1.forEach((m, k) => {
+    const mx = Math.max(1e-5, ...m.flat());
+    const zOff = (k - 1.5) * 38;
+    drawSlab(list, m, X2, 0, zOff, 10.5, mx, LAYER_RGB[k], curStage>=2?0.95:0.12, w, h);
+  });
+
+  // Stage 3: Conv2 + AdaptivePool (4 x 3x3)
+  p2.forEach((m, k) => {
+    const mx = Math.max(1e-5, ...m.flat());
+    const zOff = (k - 1.5) * 36;
+    drawSlab(list, m, X3, 0, zOff, 16, mx, LAYER_RGB[k], curStage>=3?0.98:0.12, w, h);
+  });
+
+  // Stage 4: Flatten animated flying cubes -> tall 1D pillar [36]
+  if (flattenProg > 0.02) {
+    const mxF = Math.max(1e-5, ...flat);
+    for (let i = 0; i < 36; i++) {
+      const k = Math.floor(i / 9), rem = i % 9, rr = Math.floor(rem / 3), cc = rem % 3;
+      const sx = X3, sy = (1 - rr) * 16, sz = (k - 1.5) * 36 + (cc - 1) * 16;
+      const ex = X4, ey = 128 - i * 7.2, ez = 0;
+      const t = flattenProg;
+      const ease = 1 - Math.pow(1 - t, 3);
+      const px = sx + (ex - sx) * ease;
+      const py = sy + (ey - sy) * ease + Math.sin(t * Math.PI) * 28;
+      const pz = sz + (ez - sz) * ease;
+      const v = flat[i] / mxF;
+      pushCube(list, px, py, pz, 9 + v*7, 5.6, 13, LAYER_RGB[k], 0.35 + v*0.65, w, h, v > 0.65);
+    }
+  }
+
+  // Stage 5: 3D Output Probability Towers
+  CLASSES.forEach((cls, i) => {
+    const p = probs[i];
+    const py = 78 - i * 52;
+    const barLen = 12 + p * 115;
+    const colRGB = [[88,166,255],[126,231,135],[255,166,87],[210,168,255]][i];
+    pushCube(list, X5 + barLen/2 - 40, py, 0, barLen, 22, 22, colRGB,
+      curStage>=5 ? (i===topIdx?1:0.6) : 0.14, w, h, curStage>=5 && i===topIdx);
+  });
+
+  // Sort back-to-front (painter's algorithm)
+  list.sort((a, b) => b.z - a.z);
+  list.forEach(item => item.draw(ctx));
+
+  // Sweeping connecting rays (foreground FX)
+  if (curStage === 1) {
+    const pIn = project(X0, (7.5 - sr) * 9.2, (sc - 7.5) * 9.2, w, h);
+    const pOut = project(X1, (6.5 - sr) * 6.2, -22, w, h);
+    ctx.strokeStyle = "rgba(255,220,80,0.68)";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(pIn.sx, pIn.sy); ctx.lineTo(pOut.sx, pOut.sy); ctx.stroke();
+  }
+  if (curStage >= 5) {
+    for (let i = 0; i < 4; i++) {
+      const targetP = project(X5 - 40, 78 - i * 52, 0, w, h);
+      for (let k = 0; k < 36; k += 5) {
+        const srcP = project(X4, 128 - k * 7.2, 0, w, h);
+        ctx.strokeStyle = i === topIdx ? `rgba(126,231,135,${0.25 + 0.18*Math.sin(animT*5+k)})` : "rgba(139,148,158,0.12)";
+        ctx.lineWidth = i === topIdx ? 1.4 : 0.7;
+        ctx.beginPath(); ctx.moveTo(srcP.sx, srcP.sy); ctx.lineTo(targetP.sx, targetP.sy); ctx.stroke();
+      }
+    }
+  }
+
+  // Layer 3D captions
+  drawLabel3D(ctx, "输入层", "16×16", X0, -112, 0, "#79c0ff", w, h);
+  drawLabel3D(ctx, "Conv1+ReLU", "4×14×14", X1, -112, 0, "#79c0ff", w, h);
+  drawLabel3D(ctx, "MaxPool1", "4×7×7", X2, -112, 0, "#7ee787", w, h);
+  drawLabel3D(ctx, "Conv2+Pool", "4×3×3=36", X3, -112, 0, "#ffa657", w, h);
+  drawLabel3D(ctx, "Flatten", "[36] 1D向量", X4, -148, 0, "#e3b341", w, h);
+  CLASSES.forEach((cls, i) => {
+    const p = project(X5 + 88, 78 - i * 52, 0, w, h);
+    ctx.textAlign = "left";
+    ctx.fillStyle = i === topIdx && curStage >= 5 ? "#e3b341" : "#c9d1d9";
+    ctx.font = `${i===topIdx?'bold ':' '}11.5px -apple-system, 'Microsoft YaHei', monospace`;
+    ctx.fillText(`${cls} ${(probs[i]*100).toFixed(1)}%`, p.sx, p.sy + 4);
+  });
+
+  requestAnimationFrame(renderFrame);
+}
+
+// 16x16 Drawing Pad
 function renderDrawCanvas() {
   const c = document.getElementById("drawCanvas");
-  const { ctx, w } = window.setupDprCanvas(c, 208, 208);
+  const { ctx, w } = window.setupDprCanvas(c, 184, 184);
   const cell = w / N;
   ctx.fillStyle = "#0b0f14"; ctx.fillRect(0, 0, w, w);
   for (let r = 0; r < N; r++) for (let cc = 0; cc < N; cc++) {
     if (img[r][cc] > 0) {
       ctx.fillStyle = "#58a6ff";
-      ctx.fillRect(cc * cell + 1, r * cell + 1, cell - 2, cell - 2);
+      ctx.fillRect(cc*cell+1, r*cell+1, cell-2, cell-2);
     } else {
-      ctx.strokeStyle = "#1c222b";
-      ctx.strokeRect(cc * cell, r * cell, cell, cell);
+      ctx.strokeStyle = "#1c222b"; ctx.strokeRect(cc*cell, r*cell, cell, cell);
     }
   }
 }
 
-function renderPipeline() {
-  const { c1, p1, p2, flat, probs } = computeForward();
-  const svg = document.getElementById("pipeSvg");
-  const hl = idx => curStage === idx ? "#e3b341" : "#30363d";
-  const op = idx => curStage >= idx ? 1 : 0.25;
-  let html = "";
-
-  // Stage 0: Input 16x16
-  html += `<g opacity="${op(0)}">`;
-  html += drawGridSVG(img, 18, 92, 5.2, "88,166,255", 1, hl(0));
-  html += `<text x="60" y="76" text-anchor="middle" fill="#79c0ff" font-size="11" font-weight="700">输入 16×16</text>`;
-  html += `<text x="60" y="198" text-anchor="middle" fill="#8b949e" font-size="10">256 方块</text></g>`;
-
-  // Stage 1: Conv1 (4 stacked 14x14)
-  html += `<g opacity="${op(1)}">`;
-  html += `<line x1="106" y1="134" x2="138" y2="134" stroke="#484f58" stroke-width="1.5"/>`;
-  [3,2,1,0].forEach(k => {
-    const col = ["88,166,255","126,231,135","255,166,87","210,168,255"][k];
-    html += drawGridSVG(c1[k], 144 + k*12, 108 - k*12, 4.6, col, 1, hl(1));
-  });
-  html += `<text x="194" y="60" text-anchor="middle" fill="#79c0ff" font-size="11" font-weight="700">Conv1+ReLU</text>`;
-  html += `<text x="194" y="198" text-anchor="middle" fill="#8b949e" font-size="10">4×14×14</text></g>`;
-
-  // Stage 2: MaxPool1 (4 stacked 7x7)
-  html += `<g opacity="${op(2)}">`;
-  html += `<line x1="252" y1="134" x2="294" y2="134" stroke="#484f58" stroke-width="1.5"/>`;
-  [3,2,1,0].forEach(k => {
-    const col = ["88,166,255","126,231,135","255,166,87","210,168,255"][k];
-    html += drawGridSVG(p1[k], 300 + k*12, 120 - k*12, 6.2, col, 1, hl(2));
-  });
-  html += `<text x="342" y="72" text-anchor="middle" fill="#7ee787" font-size="11" font-weight="700">MaxPool 筛选</text>`;
-  html += `<text x="342" y="198" text-anchor="middle" fill="#8b949e" font-size="10">4×7×7 浓缩</text></g>`;
-
-  // Stage 3: Conv2 + Pool -> 4 stacked 3x3
-  html += `<g opacity="${op(3)}">`;
-  html += `<line x1="388" y1="134" x2="430" y2="134" stroke="#484f58" stroke-width="1.5"/>`;
-  [3,2,1,0].forEach(k => {
-    const col = ["88,166,255","126,231,135","255,166,87","210,168,255"][k];
-    html += drawGridSVG(p2[k], 438 + k*12, 128 - k*12, 10, col, 1, hl(3));
-  });
-  html += `<text x="472" y="80" text-anchor="middle" fill="#ffa657" font-size="11" font-weight="700">Conv2+Pool</text>`;
-  html += `<text x="472" y="198" text-anchor="middle" fill="#8b949e" font-size="10">4×3×3=36格</text></g>`;
-
-  // Stage 4: Flatten -> 1D vertical vector (36 tiny blocks!)
-  html += `<g opacity="${op(4)}">`;
-  const mxF = Math.max(1e-6, ...flat);
-  const fH = 7.2;
-  const fTop = 30;
-  for (let i = 0; i < 36; i++) {
-    const v = flat[i] / mxF;
-    const grp = Math.floor(i / 9);
-    const rgb = ["88,166,255","126,231,135","255,166,87","210,168,255"][grp];
-    const yy = fTop + i * fH;
-    if (i % 4 === 0) {
-      html += `<line x1="504" y1="136" x2="578" y2="${yy+3}" stroke="#30363d" stroke-width="0.7" opacity="0.5"/>`;
-    }
-    html += `<rect x="578" y="${yy}" width="22" height="${fH-1}" rx="1.5" fill="rgba(${rgb},${(0.18 + v*0.82).toFixed(2)})" stroke="${hl(4)}" stroke-width="0.4"/>`;
-  }
-  html += `<text x="589" y="20" text-anchor="middle" fill="#e3b341" font-size="11" font-weight="700">Flatten 一维</text>`;
-  html += `<text x="589" y="308" text-anchor="middle" fill="#8b949e" font-size="10">[36] 向量</text></g>`;
-
-  // Stage 5: FC + Softmax Output Bars
-  html += `<g opacity="${op(5)}">`;
-  const topIdx = probs.indexOf(Math.max(...probs));
-  CLASSES.forEach((cls, i) => {
-    const cy = 76 + i * 52;
-    const p = probs[i];
-    // lines from flatten vector to output class
-    for (let k = 0; k < 36; k += 6) {
-      html += `<line x1="600" y1="${fTop + k*fH + 3}" x2="674" y2="${cy}" stroke="${i===topIdx?CLS_COLORS[i]:'#30363d'}" stroke-width="${i===topIdx?1.2:0.6}" opacity="0.45"/>`;
-    }
-    html += `<rect x="674" y="${cy-18}" width="184" height="36" rx="7" fill="#161b22" stroke="${i===topIdx?CLS_COLORS[i]:'#30363d'}" stroke-width="${i===topIdx?2.2:1}"/>`;
-    html += `<rect x="676" y="${cy-16}" width="${Math.max(4, p * 180)}" height="32" rx="6" fill="${CLS_COLORS[i]}" opacity="0.28"/>`;
-    html += `<text x="686" y="${cy+4}" fill="#e6edf3" font-size="12" font-weight="${i===topIdx?'700':'400'}">${cls}</text>`;
-    html += `<text x="846" y="${cy+4}" text-anchor="end" fill="${i===topIdx?'#e3b341':'#c9d1d9'}" font-size="12" font-family="monospace" font-weight="700">${(p*100).toFixed(1)}%</text>`;
-  });
-  html += `<text x="766" y="42" text-anchor="middle" fill="#7ee787" font-size="11.5" font-weight="700">FC + Softmax 输出</text></g>`;
-
-  svg.innerHTML = html;
-
-  [0,1,2,3,4,5].forEach(i => document.getElementById("st"+i).classList.toggle("on", i === curStage));
-  const descs = [
-    "<b>第 1 步（输入层）：</b>把图像拆成 <code>16×16 = 256</code> 个像素小方块（亮=1，暗=0）。",
-    "<b>第 2 步（Conv1 + ReLU）：</b>4 个不同方向的 <code>3×3</code> 卷积核同时滑窗扫描，分别点亮竖边、横边、斜边，ReLU 把负值过滤归零。",
-    "<b>第 3 步（MaxPool1 筛选）：</b>每 <code>2×2</code> 小块只保留最大值——面积直接砍掉 <b>75%</b>（14×14 → 7×7），只留最强特征！",
-    "<b>第 4 步（Conv2 + Pool）：</b>继续组合初级边缘成高级形状（十字交点、弧线对），浓缩成仅 <code>4×3×3 = 36</code> 个核心方块。",
-    "<b>第 5 步（Flatten 展平）：</b>把剩下的 4 层小方块<b>全部排成一列</b>，变成长度为 <code>36</code> 的<b>一维向量</b>——这就是你记忆里那个经典画面！",
-    `<b>第 6 步（FC + Softmax 分类）：</b>一维向量做全连接加权打分再过 Softmax，当前最高概率预测为 <b style="color:#e3b341">${CLASSES[topIdx]}（${(probs[topIdx]*100).toFixed(1)}%）</b>！`
-  ];
-  document.getElementById("stageDesc").innerHTML = descs[curStage];
-}
-
-function renderAll() { renderDrawCanvas(); renderPipeline(); }
-
-// Pointer drawing support (works on both mouse and phone touch!)
 const dc = document.getElementById("drawCanvas");
 let drawing = false;
 function paint(e) {
   const rect = dc.getBoundingClientRect();
-  const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-  const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-  const c = Math.floor(((clientX - rect.left) / rect.width) * N);
-  const r = Math.floor(((clientY - rect.top) / rect.height) * N);
+  const c = Math.floor(((e.clientX - rect.left) / rect.width) * N);
+  const r = Math.floor(((e.clientY - rect.top) / rect.height) * N);
   if (r >= 0 && r < N && c >= 0 && c < N) {
     img[r][c] = 1;
     curStage = 5;
-    renderAll();
+    recompute();
   }
 }
 dc.addEventListener("pointerdown", e => { drawing = true; paint(e); });
 dc.addEventListener("pointermove", e => { if (drawing) paint(e); });
 window.addEventListener("pointerup", () => { drawing = false; });
 
+// Drag to orbit 3D camera
+let dragging = false, lx = 0, ly = 0;
+stageCanvas.addEventListener("pointerdown", e => { dragging = true; lx = e.clientX; ly = e.clientY; });
+window.addEventListener("pointermove", e => {
+  if (!dragging) return;
+  targetYaw += (e.clientX - lx) * 0.008;
+  targetPitch = Math.max(-0.55, Math.min(0.95, targetPitch + (e.clientY - ly) * 0.006));
+  lx = e.clientX; ly = e.clientY;
+});
+window.addEventListener("pointerup", () => { dragging = false; });
+stageCanvas.addEventListener("wheel", e => {
+  e.preventDefault();
+  targetZoom = Math.max(0.65, Math.min(1.65, targetZoom - e.deltaY * 0.0008));
+}, { passive: false });
+
+// Controls
 document.querySelectorAll("[data-pat]").forEach(b => {
   b.addEventListener("click", () => {
     document.querySelectorAll("[data-pat]").forEach(x => x.classList.toggle("active", x === b));
-    setPattern(b.dataset.pat);
+    img = makePattern(b.dataset.pat, 0, 0, 2);
+    recompute();
   });
 });
-document.getElementById("clearBtn").onclick = () => {
-  img = Array.from({length: N}, () => Array(N).fill(0)); renderAll();
-};
-[0,1,2,3,4,5].forEach(i => {
-  document.getElementById("st"+i).style.cursor = "pointer";
-  document.getElementById("st"+i).onclick = () => { curStage = i; renderPipeline(); };
-});
+document.getElementById("clearBtn").onclick = () => { img = Array.from({length:N},()=>Array(N).fill(0)); recompute(); };
+document.getElementById("prevBtn").onclick = () => { curStage = Math.max(0, curStage - 1); updateStageText(); };
+document.getElementById("nextBtn").onclick = () => { curStage = Math.min(5, curStage + 1); updateStageText(); };
+[0,1,2,3,4,5].forEach(i => document.getElementById("st"+i).onclick = () => { curStage = i; updateStageText(); });
 document.getElementById("playBtn").onclick = () => {
-  if (playTimer) clearInterval(playTimer);
-  curStage = 0; renderPipeline();
+  if (playTimer) { clearInterval(playTimer); playTimer = null; document.getElementById("playBtn").textContent = "▶ 自动逐步播放"; return; }
+  document.getElementById("playBtn").textContent = "⏸ 暂停";
+  curStage = 0; targetYaw = -0.52; targetPitch = 0.30; updateStageText();
   playTimer = setInterval(() => {
-    if (curStage >= 5) { clearInterval(playTimer); playTimer = null; return; }
-    curStage++; renderPipeline();
-  }, 850);
+    if (curStage >= 5) { clearInterval(playTimer); playTimer = null; document.getElementById("playBtn").textContent = "▶ 自动逐步播放"; return; }
+    curStage++;
+    // Smoothly orbit camera to follow the active stage!
+    targetYaw = -0.58 + curStage * 0.14;
+    updateStageText();
+  }, 1500);
 };
+document.getElementById("camOverview").onclick = () => { targetYaw = -0.46; targetPitch = 0.28; targetZoom = 1.02; };
+document.getElementById("camSide").onclick = () => { targetYaw = -0.05; targetPitch = 0.08; targetZoom = 1.08; };
+document.getElementById("camFlat").onclick = () => { targetYaw = -0.95; targetPitch = 0.22; targetZoom = 1.25; };
+document.getElementById("zoomInBtn").onclick = () => { targetZoom = Math.min(1.65, targetZoom + 0.15); };
+document.getElementById("zoomOutBtn").onclick = () => { targetZoom = Math.max(0.65, targetZoom - 0.15); };
 
-curStage = 5;
-setPattern("ring");
+trainClassifier();
+recompute();
+requestAnimationFrame(renderFrame);
 </script>
 </body>
 </html>
